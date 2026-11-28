@@ -52,14 +52,60 @@ def _dt(d):
     return datetime.combine(d, time(0), tzinfo=now().tzinfo) if d else None
 
 
+OLD_RULES_HINT = ("This database still has the validation rules from before 16 Nov 2026. Run "
+                  "medsafety_setup/mongodb/update_validators.js once (see medsafety_setup/README.md), then save again.")
+
+
+def _schema_problems(node, path=""):
+    """Walk MongoDB's errInfo.details ($jsonSchema failure report) into readable lines."""
+    out = []
+    op = node.get("operatorName")
+    if op == "required":
+        out += [f"{path + '.' if path else ''}{m} is missing" for m in node.get("missingProperties", [])]
+    elif op == "properties":
+        for prop in node.get("propertiesNotSatisfied", []):
+            sub = f"{path + '.' if path else ''}{prop.get('propertyName')}"
+            for d in prop.get("details", []):
+                out += _schema_problems(d, sub)
+    elif op == "items":
+        for d in node.get("details", []):
+            out += _schema_problems(d, f"{path}[{node.get('itemIndex', '?')}]")
+    elif op in ("enum", "bsonType", "minimum", "maximum", "minLength", "pattern", "minItems"):
+        val = node.get("consideredValue", node.get("consideredType"))
+        out.append(f"{path} {val!r} breaks the '{op}' rule")
+    else:
+        for d in node.get("details", []) + node.get("schemaRulesNotSatisfied", []):
+            out += _schema_problems(d, path)
+        for clause in node.get("clausesNotSatisfied", []):
+            for d in clause.get("details", []) if isinstance(clause, dict) else []:
+                out += _schema_problems(d, path)
+    return out
+
+
 def _mongo_error(e):
+    """MongoDB's message, plus which rule a refused document broke, in words."""
     details = getattr(e, "details", None) or {}
-    return details.get("errmsg") or str(e)
+    msg = details.get("errmsg") or str(e)
+    info = (details.get("errInfo") or {}).get("details")
+    if not info:
+        return msg
+    problems = _schema_problems(info)
+    if problems:
+        msg += ": " + "; ".join(dict.fromkeys(problems))
+    if any(x.startswith(("triage.vitals is missing", "triage.category is missing")) or ("alerts[" in x and ".type" in x)
+           for x in problems):
+        msg += ". " + OLD_RULES_HINT
+    return msg
 
 
 # --------------------------------------------------------------------------------------
 # Search and create
 # --------------------------------------------------------------------------------------
+# A-Z browsing shows the first names for a letter. With LIMIT, the B-tree index returns
+# them in order and stops early: at 200k patients, 29 ms without it, 0.3 ms with it.
+LETTER_PAGE = 50
+
+
 @bp.route("/patients")
 @role_required("doctor", "pharmacist")
 def search():
@@ -76,13 +122,21 @@ def search():
                      {"q": q, "like": f"%{q}%", "prefix": f"{q}%"})
         if len(rows) == 1:
             return redirect(url_for("patients.record", nric=rows[0]["nric"]))
-    else:
-        rows = query("""
-            SELECT p.NRIC, p.Name, p.DOB, p.Sex,
-                   (SELECT count(*) FROM v_active_medications a WHERE a.NRIC = p.NRIC) AS active_meds,
-                   (SELECT count(*) FROM IsAllergicTo al WHERE al.NRIC = p.NRIC) AS allergies
-            FROM Patient p ORDER BY p.Name""")
-    return render_template("patients.html", rows=rows, q=q)
+        return render_template("patients.html", rows=rows, q=q)
+
+    # No search: browse A-Z (index ix_patient_name_letter serves both queries)
+    letters = {r["letter"]: r["n"] for r in query(
+        "SELECT upper(left(Name, 1)) AS letter, count(*) AS n FROM Patient GROUP BY 1 ORDER BY 1")}
+    letter = (request.args.get("letter") or "").strip().upper()[:1]
+    if letter not in letters:
+        letter = next(iter(letters), "")
+    rows = query("""
+        SELECT p.NRIC, p.Name, p.DOB, p.Sex,
+               (SELECT count(*) FROM v_active_medications a WHERE a.NRIC = p.NRIC) AS active_meds,
+               (SELECT count(*) FROM IsAllergicTo al WHERE al.NRIC = p.NRIC) AS allergies
+        FROM Patient p WHERE upper(left(p.Name, 1)) = %s ORDER BY p.Name LIMIT %s""", (letter, LETTER_PAGE))
+    return render_template("patients.html", rows=rows, q=q, letters=letters, letter=letter,
+                           total=sum(letters.values()), letter_total=letters.get(letter, 0))
 
 
 @bp.route("/patients/new", methods=["GET", "POST"])
@@ -148,6 +202,7 @@ def record(nric):
     try:
         hist = records.history(nric)
         visits = records.encounters(nric, notes_q or None)
+        records.attach_prescriptions(visits)
         labs = records.labs(nric)
         mongo_ok = True
     except PyMongoError:
@@ -306,51 +361,3 @@ def history_error(nric, hid):
     mongo().patient_history.update_one({"_id": hid, "nric": nric}, {"$set": {"status": "entered_in_error"}})
     flash("History event marked as entered in error.", "success")
     return redirect(url_for("patients.record", nric=nric) + "#history")
-
-
-# ---- visits: triage + consultation note (MongoDB encounters) -------------------------
-@bp.route("/patients/<nric>/visits", methods=["POST"])
-@role_required("doctor")
-def add_visit(nric):
-    f = request.form
-    user = current_user()
-    dx_ids = [int(x) for x in f.getlist("diagnosis_ids") if x.isdigit()]
-    valid = {g["diagnosisid"] for g in records.diagnoses(nric)}
-    dx_ids = [d for d in dx_ids if d in valid]
-    doc_row = query_one("SELECT Hospital FROM Doctor WHERE DoctorID = %s", (user["id"],))
-
-    def num(name, cast=int):
-        v = f.get(name, "").strip()
-        return cast(v) if v else None
-
-    try:
-        vitals = {"systolicBP": num("sbp"), "diastolicBP": num("dbp"), "heartRate": num("hr"),
-                  "respRate": num("rr"), "temperatureC": num("temp", float), "spo2": num("spo2"),
-                  "weightKg": num("weight", float)}
-    except ValueError:
-        flash("Vitals must be numbers.", "error")
-        return redirect(url_for("patients.record", nric=nric) + "#visits")
-    vitals = {k: v for k, v in vitals.items() if v is not None}
-    missing = [n for n, k in (("BP", "systolicBP"), ("BP", "diastolicBP"), ("heart rate", "heartRate"),
-                              ("temperature", "temperatureC"), ("SpO2", "spo2")) if k not in vitals]
-    if missing or not dx_ids or len(f.get("note", "").strip()) < 10 or not f.get("complaint", "").strip():
-        flash("A visit needs the complaint, BP, heart rate, temperature, SpO2, at least one diagnosis "
-              "and a note of 10 or more characters.", "error")
-        return redirect(url_for("patients.record", nric=nric) + "#visits")
-    doc = {
-        "nric": nric, "visitDate": now(), "visitType": f.get("visit_type") if f.get("visit_type") in ("new problem", "follow-up") else "follow-up",
-        "doctor": {"doctorId": user["id"], "name": user["name"], "hospital": (doc_row or {}).get("hospital") or ""},
-        "triage": {"recordedAt": now(), "category": f.get("category") if f.get("category") in ("P1", "P2", "P3", "P4") else "P4",
-                   "chiefComplaint": f.get("complaint", "").strip()[:200],
-                   "painScore": max(0, min(10, num("pain") or 0)), "vitals": vitals},
-        "consultation": {"note": f.get("note", "").strip()[:4000], "diagnosisIds": dx_ids},
-        "prescriptionIds": [],
-    }
-    if num("follow_up"):
-        doc["consultation"]["followUpInDays"] = num("follow_up")
-    try:
-        eid = _insert_with_id("encounters", "E", doc)
-        flash(f"Visit {eid} saved.", "success")
-    except WriteError as e:
-        flash(f"MongoDB refused the visit: {_mongo_error(e)}", "error")
-    return redirect(url_for("patients.record", nric=nric) + "#visits")

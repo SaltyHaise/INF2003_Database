@@ -15,7 +15,7 @@
   <div class="row" style="margin-left:auto">
     <a class="btn" href="{{ url_for('patients.edit', nric=p.nric) }}">Edit details</a>
     <a class="btn" href="#diagnoses" onclick="document.getElementById('add-dx').open = true">Add diagnosis</a>
-    <a class="btn primary" href="{{ url_for('doctor.prescribe', nric=p.nric) }}">New prescription</a>
+    <a class="btn primary" href="{{ url_for('consult.visit', nric=p.nric) }}">Start consultation</a>
   </div>
   {% endif %}
 </section>
@@ -30,8 +30,9 @@
     {% if doctor %}<a href="#allergies" style="margin-left:auto; color:inherit" onclick="document.getElementById('edit-allergies').open = !document.getElementById('edit-allergies').open; return false;">Edit allergies</a>{% endif %}
   </div>
   {% if doctor %}
-  <details class="panel card" id="edit-allergies" style="margin-top:10px">
-    <summary>Edit allergies <span class="src">PostgreSQL · IsAllergicTo</span></summary>
+  <details class="panel card quiet-summary" id="edit-allergies" style="margin-top:10px">
+    <summary>Edit allergies</summary>
+    <div class="card-head"><h2>Edit allergies</h2><span class="right"><span class="src">PostgreSQL · IsAllergicTo</span></span></div>
     {% if allergies %}
     <table class="tbl" style="margin-bottom:14px">
       <thead><tr><th>Ingredient</th><th>Severity</th><th>Reaction</th><th>Recorded</th><th></th></tr></thead>
@@ -131,10 +132,10 @@
       <div>
         <b>{{ e.title }}</b>{% if e.status not in ('active', 'completed') %} — {{ e.status }}{% if e.effectivePeriod.end %} {{ e.effectivePeriod.end|mon }}{% endif %}{% endif %}
         {% if e.details.notes %}<span class="muted"> · {{ e.details.notes }}</span>{% endif %}
-        {% if e.facts %}<div class="facts">{% for k, v in e.facts %}{{ k }}: {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}
+        {% if e.facts %}<div class="facts">{% for k, v in e.facts %}<span class="muted">{{ k }}</span> {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}
         <div class="faint small">{{ e.verificationStatus|replace('_', ' ') }}{% if e.recordedBy %} · recorded by {{ e.recordedBy.name }}{% endif %} · {{ e.recordedAt|d }}</div>
       </div>
-      <div>{% if doctor %}<form method="post" action="{{ url_for('patients.history_error', nric=p.nric, hid=e._id) }}">{{ csrf() }}<button class="linkbtn" title="Mark as entered in error">entered in error</button></form>{% endif %}</div>
+      <div>{% if doctor %}<form method="post" action="{{ url_for('patients.history_error', nric=p.nric, hid=e._id) }}">{{ csrf() }}<button class="linkbtn row-action" title="Mark this entry as entered in error">entered in error</button></form>{% endif %}</div>
     </div>
     {% else %}<p class="empty">No history recorded.</p>{% endfor %}
   </div>
@@ -182,38 +183,41 @@
     <div class="visit">
       <div class="row" style="justify-content:space-between">
         <b>{{ v.visitDate|d }} · {{ v.triage.chiefComplaint }}</b>
-        <span class="muted small">{{ v.doctor.name }} · {{ v.visitType }} · <span class="chip {{ 'ret' if v.triage.category in ('P1', 'P2') else 'pend' if v.triage.category == 'P3' else 'today' }}">{{ v.triage.category }}</span></span>
+        <span class="muted small">{{ v.doctor.name }} · {{ v.visitType }}{% if v.triage.category %} · <span class="chip {{ 'ret' if v.triage.category in ('P1', 'P2') else 'pend' if v.triage.category == 'P3' else 'today' }}">{{ v.triage.category }}</span>{% endif %}</span>
       </div>
-      {% set vt = v.triage.vitals %}
-      <div class="vitals">BP {{ vt.systolicBP }}/{{ vt.diastolicBP }} · HR {{ vt.heartRate }}{% if vt.respRate %} · RR {{ vt.respRate }}{% endif %} · T {{ vt.temperatureC }}°C · SpO2 {{ vt.spo2 }}%{% if vt.weightKg %} · {{ vt.weightKg }} kg{% endif %} · pain {{ v.triage.painScore }}/10</div>
-      <details><summary class="small" style="cursor:pointer">Consultation note</summary><div class="note">{{ v.consultation.note }}</div></details>
+      {% set vt = v.triage.vitals or {} %}
+      {% set vbits = [] %}
+      {% if vt.systolicBP %}{% set _ = vbits.append('BP ' ~ vt.systolicBP ~ '/' ~ vt.diastolicBP) %}{% endif %}
+      {% if vt.heartRate %}{% set _ = vbits.append('HR ' ~ vt.heartRate) %}{% endif %}
+      {% if vt.respRate %}{% set _ = vbits.append('RR ' ~ vt.respRate) %}{% endif %}
+      {% if vt.temperatureC %}{% set _ = vbits.append('T ' ~ vt.temperatureC ~ '°C') %}{% endif %}
+      {% if vt.spo2 %}{% set _ = vbits.append('SpO2 ' ~ vt.spo2 ~ '%') %}{% endif %}
+      {% if vt.weightKg %}{% set _ = vbits.append(vt.weightKg ~ ' kg') %}{% endif %}
+      {% if v.triage.painScore is not none %}{% set _ = vbits.append('pain ' ~ v.triage.painScore ~ '/10') %}{% endif %}
+      {% if vbits %}<div class="vitals">{{ vbits|join(' · ') }}</div>{% endif %}
+      {% set c = v.consultation %}
+      {% if c.formVersion %}
+      <div class="consult">
+        {% if c.history %}{% set hx = c.history %}
+        <div class="cline"><span class="lbl">History</span>
+          <span>{% for s in hx.symptoms %}<span class="chip find">{{ s|symptom }}</span> {% endfor %}{% if hx.duration %}<span class="small muted">for {{ hx.duration }}</span>{% endif %}
+            {% if hx.pain %}<div class="small">Pain{% if v.triage.painScore is not none %} {{ v.triage.painScore }}/10{% endif %}{% if hx.pain.site %}, {{ hx.pain.site }}{% endif %}{% if hx.pain.trigger %}, on {{ hx.pain.trigger }}{% endif %}</div>{% endif %}
+            {% if hx.notes %}<div class="small">{{ hx.notes }}</div>{% endif %}</span></div>
+        {% endif %}
+        {% for e in c.exam or [] %}
+        <div class="cline"><span class="lbl">{{ e.system|system }}</span>
+          <span>{% for x in e.findings %}<span class="chip {{ 'ok' if x == 'normal' else 'find' }}">{{ e.system|finding(x) }}</span> {% endfor %}{% if e.note %}<span class="small">{{ e.note }}</span>{% endif %}</span></div>
+        {% endfor %}
+        {% if c.plan %}<div class="cline"><span class="lbl">Findings</span><span class="note" style="margin:0">{{ c.plan }}</span></div>{% endif %}
+        {% if c.advice %}<div class="cline"><span class="lbl">Advice</span><span class="note advice-text" style="margin:0">{{ c.advice }}</span></div>{% endif %}
+      </div>
+      {% else %}
+      <details><summary class="small" style="cursor:pointer">Consultation note</summary><div class="note">{{ c.note }}</div></details>
+      {% endif %}
+      {% if v.rx %}<div class="cline visit-rx"><span class="lbl">Prescribed</span>
+        <span>{% for r in v.rx %}<div>{{ r.genericname|title }} <span class="small muted">{{ r|dose }}{% if r.route %}, {{ r.route|lower }}{% endif %}</span> {{ status_chip(r.reviewstatus) }}</div>{% endfor %}</span></div>{% endif %}
     </div>
     {% else %}<p class="empty">{{ 'No notes match.' if notes_q else 'No visits recorded.' }}</p>{% endfor %}
-    {% if doctor %}
-    <details class="panel">
-      <summary>Add visit (triage and note)</summary>
-      <form method="post" action="{{ url_for('patients.add_visit', nric=p.nric) }}">
-        {{ csrf() }}
-        <div class="fields">
-          <div style="grid-column: span 2"><label class="f" for="v-cc">Chief complaint</label><input type="text" id="v-cc" name="complaint" required></div>
-          <div><label class="f" for="v-cat">Triage</label><select id="v-cat" name="category"><option>P4</option><option>P3</option><option>P2</option><option>P1</option></select></div>
-          <div><label class="f" for="v-type">Visit</label><select id="v-type" name="visit_type"><option>follow-up</option><option>new problem</option></select></div>
-          <div><label class="f" for="v-sbp">Systolic BP</label><input type="number" id="v-sbp" name="sbp" min="50" max="260" required></div>
-          <div><label class="f" for="v-dbp">Diastolic BP</label><input type="number" id="v-dbp" name="dbp" min="20" max="160" required></div>
-          <div><label class="f" for="v-hr">Heart rate</label><input type="number" id="v-hr" name="hr" min="20" max="250" required></div>
-          <div><label class="f" for="v-rr">Resp. rate</label><input type="number" id="v-rr" name="rr" min="4" max="60"></div>
-          <div><label class="f" for="v-t">Temp °C</label><input type="number" id="v-t" name="temp" min="30" max="44" step="0.1" required></div>
-          <div><label class="f" for="v-spo2">SpO2 %</label><input type="number" id="v-spo2" name="spo2" min="50" max="100" required></div>
-          <div><label class="f" for="v-wt">Weight kg</label><input type="number" id="v-wt" name="weight" min="1" max="400" step="0.1"></div>
-          <div><label class="f" for="v-pain">Pain 0–10</label><input type="number" id="v-pain" name="pain" min="0" max="10" value="0"></div>
-        </div>
-        <div class="field" style="margin-top:12px"><label class="f">Diagnoses addressed</label>
-          <div class="row">{% for g in dxs %}<label class="small"><input type="checkbox" name="diagnosis_ids" value="{{ g.diagnosisid }}" {{ 'checked' if loop.first }}> {{ g.disease }} ({{ g.dateofdiagnosis|mon }})</label>{% else %}<span class="muted small">Add a diagnosis first.</span>{% endfor %}</div></div>
-        <div class="field"><label class="f" for="v-note">Consultation note</label><textarea id="v-note" name="note" minlength="10" required></textarea></div>
-        <div class="row"><label class="small" for="v-fu">Follow up in (days)</label><input type="number" id="v-fu" name="follow_up" min="1" max="365" style="width:100px"><button class="btn primary">Save visit</button></div>
-      </form>
-    </details>
-    {% endif %}
   </div>
 
   <div class="card" id="labs">

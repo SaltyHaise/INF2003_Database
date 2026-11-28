@@ -52,8 +52,6 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .nav a { padding: 7px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; }
 .nav a:hover { background: var(--bg); color: var(--ink); }
 .nav a.on { background: var(--blue-soft); color: var(--blue-text); font-weight: 600; }
-.topsearch { flex: 1; max-width: 460px; }
-.topsearch input { width: 100%; }
 .who { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .role { font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 5px; }
 .role.doctor { background: var(--blue-soft); color: var(--blue-text); }
@@ -71,7 +69,7 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-@media (max-width: 1000px) { .grid2, .grid-3-2, .split { grid-template-columns: 1fr; } .topsearch { display: none; } }
+@media (max-width: 1000px) { .grid2, .grid-3-2, .split { grid-template-columns: 1fr; } }
 
 .src { font-family: var(--mono); font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px; background: #fafbfc; white-space: nowrap; }
 
@@ -195,17 +193,124 @@ details.panel[open] > summary { margin-bottom: 12px; }
 .visit .note { white-space: pre-wrap; margin-top: 6px; font-size: 14px; }
 .trend { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
+/* visit: structured history and examination */
+.vstep { margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+#visit-form .vstep:first-of-type { border-top: 0; padding-top: 0; margin-top: 4px; }
+.vstep .small { font-weight: 400; margin-left: 6px; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick { display: inline-flex; cursor: pointer; position: relative; }
+.pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pick > span { font-size: 13px; padding: 4px 11px; border: 1px solid var(--line-strong); border-radius: 999px; background: #fff; color: var(--muted); }
+.pick:hover > span { border-color: var(--blue); }
+.pick input:checked + span { background: var(--blue-soft); border-color: var(--blue); color: var(--blue-text); font-weight: 600; }
+.pick.normal input:checked + span { background: var(--green-soft); border-color: #9fd3b2; color: var(--green-text); }
+.pick input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+.exam-list { margin-top: 10px; }
+.exam-sys { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+.lbl { font-size: 13px; font-weight: 600; color: var(--muted); padding-top: 4px; }
+.consult { margin-top: 8px; }
+.cline { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; padding: 3px 0; align-items: baseline; }
+.cline .lbl { padding-top: 0; }
+.chip.find { background: #eceef1; color: #3c4350; font-weight: 500; }
+
 /* ---------- reference / insights ---------- */
 .stat { background: #f4f5f7; border-radius: 10px; padding: 10px 16px; min-width: 120px; }
 .stat .k { font-size: 13px; color: var(--muted); }
 .stat .v { font-size: 22px; font-weight: 600; }
+.isec { font-size: 15px; color: var(--muted); margin: 8px 0 -6px; }
+.tbl tr.baseline td { color: var(--muted); border-top: 1px solid var(--line-strong); }
 .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .bar { height: 10px; background: #e9ecf0; border-radius: 5px; overflow: hidden; min-width: 80px; }
 .bar > span { display: block; height: 100%; background: var(--blue); }
 .bar.warn > span { background: var(--badge); }
 .empty { color: var(--muted); padding: 10px 0; }
-.login-card { max-width: 720px; margin: 40px auto; }
-.who-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
-.who-list button { text-align: left; font: inherit; background: #fff; border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
-.who-list button:hover { border-color: var(--blue); background: #f7faff; }
-.who-list small { display: block; color: var(--muted); }
+.login-card { max-width: 420px; margin: 40px auto; }
+.login-form { display: grid; gap: 14px; margin-top: 18px; }
+.login-form label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.login-form input { font: inherit; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; }
+.login-form input:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+.login-form .btn { justify-content: center; }
+.demo-logins { margin-top: 18px; font-size: 13px; }
+.demo-logins summary { cursor: pointer; }
+
+/* consult page: context on the left, visit form on the right */
+.consult-allergy { margin: 0; }
+.consult-grid { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.consult-ctx { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; }
+.consult-ctx .card { padding: 14px 16px; }
+.consult-ctx .card-head h2 { font-size: 15px; }
+.ctx-row { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.ctx-row:first-of-type { border-top: 0; }
+@media (max-width: 1000px) { .consult-grid { grid-template-columns: 1fr; } .consult-ctx { position: static; max-height: none; } }
+
+/* ---- readability pass ---------------------------------------------------- */
+/* navbar: fixed height and fixed slots, so nothing moves between pages or roles */
+.topbar-in { height: 60px; padding-top: 0; padding-bottom: 0; }
+.nav { flex: none; align-items: center; }
+.nav a { white-space: nowrap; }
+.nav-sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
+@media (max-width: 1150px) { .nav a { padding: 7px 9px; } }
+
+/* drug reference: A to Z drug list */
+.az { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.az a, .az span { min-width: 30px; padding: 5px 0; text-align: center; border-radius: 7px; text-decoration: none; font-weight: 600; font-size: 14px; }
+.az a { color: var(--muted); }
+.az a:hover { background: var(--bg); color: var(--ink); }
+.az a.on { background: var(--blue-soft); color: var(--blue-text); }
+.az span { color: var(--line); }
+
+/* database source tags: still there for the demo, but quieter */
+.src { font-size: 11px; color: var(--faint); border-color: transparent; background: #f4f5f7; }
+
+/* alert cards: one per drug pair, effects as short chips, label text folded away */
+.acard { background: var(--warn-soft); border: 1px solid var(--warn-line); border-left: 4px solid #e0a26b; border-radius: 0 8px 8px 0; padding: 10px 14px; color: var(--warn-text); }
+.acard.avoid { border-left-color: var(--red-text); }
+.acard-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; line-height: 1.35; }
+.acard-head b { color: #6f2c08; }
+.akind { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #9a5a2c; min-width: 84px; }
+.effects { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 7px 0 0 92px; }
+.echip { font-size: 12.5px; background: #fff; border: 1px solid var(--warn-line); border-radius: 999px; padding: 2px 9px; color: #7b3b12; }
+.awith { font-size: 12.5px; color: #9a6a4a; margin-left: 2px; }
+.label-text { margin: 6px 0 0 92px; font-size: 12.5px; color: #7b4a2a; }
+.label-text summary { cursor: pointer; color: #9a6a4a; text-decoration: underline; width: max-content; }
+.label-text p { margin: 6px 0 0; line-height: 1.5; max-width: 72ch; }
+.alertbox .acard { background: #fff8f2; }
+.ix-line { line-height: 1.4; margin-bottom: 3px; }
+.ix-line b { color: inherit; text-transform: capitalize; font-weight: 600; }
+
+/* record page */
+.quiet-summary > summary { display: none; }
+.quiet-summary:not([open]) { display: none; }
+.hist-row .facts { font-family: var(--sans); font-size: 13.5px; color: var(--ink); }
+.row-action { opacity: 0; transition: opacity .15s; }
+.hist-row:hover .row-action, .row-action:focus-visible { opacity: 1; }
+@media (hover: none) { .row-action { opacity: 1; } }
+
+/* consult form: two required fields up top, the rest folded */
+.req { font-size: 11.5px; font-weight: 600; color: var(--red-text); margin-left: 4px; }
+details.opt { border: 1px solid var(--line); border-radius: 8px; padding: 0 14px; margin: 12px 0; background: #fbfbfc; }
+details.opt > summary { cursor: pointer; padding: 11px 0; font-weight: 600; font-size: 14px; }
+details.opt[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+details.opt[open] { padding-bottom: 14px; }
+.opt-label { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 8px; }
+details.opt .opt-label:first-of-type { margin-top: 0; }
+.vitals-row { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+
+label.f .muted { font-weight: 400; }
+
+/* consult: medicines inside the visit */
+.meds .pickrow { cursor: pointer; }
+.meds .pickrow:hover td { background: #f7f9fc; }
+.meds .pickrow.sel td { background: var(--blue-soft); }
+.rx-panel { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; background: #fbfcfe; }
+.rx-panel .split { gap: 22px; }
+.save-row { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); align-items: center; }
+.advice-text { white-space: pre-line; }
+#visit-form > input[name=complaint] { width: 100%; }
+
+/* consult start: two compact lists side by side */
+.recent .card { padding: 16px 18px; }
+.tbl.compact th, .tbl.compact td { padding: 8px 10px; vertical-align: top; }
+.tbl.compact .sub { font-size: 12.5px; }
+.tbl.compact .clip { max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbl.compact .right-cell { text-align: right; }

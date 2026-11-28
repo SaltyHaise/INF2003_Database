@@ -1,0 +1,18 @@
+# Python
+**/__pycache__/
+*.pyc
+.venv/
+
+# Duplicate archive of app/medsafe_app/indexes/
+app/medsafe_app/indexes.zip
+
+# pgm_date build output and test runs (rebuilt by make / make installcheck)
+app/medsafe_app/indexes/pgm_date/**/*.o
+app/medsafe_app/indexes/pgm_date/*.so
+app/medsafe_app/indexes/pgm_date/tmp_check/
+app/medsafe_app/indexes/pgm_date/results/
+app/medsafe_app/indexes/pgm_date/output_iso/
+
+# Quarto HTML export of README.md (regenerate it; it goes stale)
+README.html
+README_files/

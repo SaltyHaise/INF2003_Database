@@ -1,0 +1,9 @@
+dataset,config,op,tps,n,median_ms,p95_ms
+skew_1m,btree,insert,1276.887575,12767,0.726,1.002
+skew_1m,btree,update,1309.803736,13097,0.73,0.99
+skew_1m,pgm16,insert,1331.374543,13312,0.72,0.952
+skew_1m,pgm16,update,1293.980615,12939,0.731,0.976
+skew_1m,pgm64,insert,1319.783714,13196,0.715,0.965
+skew_1m,pgm64,update,1299.735172,12996,0.738,0.983
+skew_1m,pgm128,insert,1335.143664,13349,0.712,0.935
+skew_1m,pgm128,update,1324.811837,13246,0.725,0.952

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_chip %}
+{% block title %}Consult{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Start a consultation</h1>
+  <p class="muted" style="margin:6px 0 14px">Find the patient. You'll record the visit, choose a diagnosis and, if needed, prescribe from the same page, with their allergies and medicines beside you.</p>
+  <div class="card">
+    <div class="field ac" data-src="{{ url_for('api.patients') }}" data-go="{{ url_for('consult.visit', nric='__ID__')|replace('__ID__', '{id}') }}" style="margin:0">
+      <label class="f" for="consult-q">Patient</label>
+      <input type="text" id="consult-q" placeholder="Search by name or NRIC" autofocus>
+      <div class="hint">Pick a patient from the list to open the consultation.</div>
+    </div>
+  </div>
+</section>
+
+<section class="grid2 recent">
+  <div class="card">
+    <div class="card-head"><h2>Your recent visits</h2><span class="right"><span class="src">MongoDB · encounters + PostgreSQL</span></span></div>
+    <table class="tbl compact">
+      <thead><tr><th>Date</th><th>Patient and reason</th><th>Prescribed</th></tr></thead>
+      <tbody>
+      {% for v in recent %}
+        <tr class="click" data-href="{{ url_for('patients.record', nric=v.nric) }}#visits">
+          <td class="nowrap small">{{ v.visitDate|d }}</td>
+          <td><a href="{{ url_for('patients.record', nric=v.nric) }}#visits"><b>{{ v.name }}</b></a><div class="sub clip">{{ v.triage.chiefComplaint }}</div></td>
+          <td class="small">{% for r in v.rx %}<div class="nowrap">{{ r.genericname|title }} {{ status_chip(r.reviewstatus) }}</div>{% else %}<span class="muted">No medicine</span>{% endfor %}</td>
+        </tr>
+      {% else %}<tr><td colspan="3" class="empty">{{ 'No visits yet.' if mongo_ok else 'MongoDB unavailable.' }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Returned by the pharmacist</h2><span class="right"><span class="src">PostgreSQL · v_prescription_detail</span></span></div>
+    <p class="muted small" style="margin:0 0 8px">{{ waiting }} of your prescriptions {{ 'is' if waiting == 1 else 'are' }} waiting for a pharmacist.</p>
+    <table class="tbl compact">
+      <thead><tr><th>Patient</th><th>Medicine and pharmacist's note</th></tr></thead>
+      <tbody>
+      {% for r in returned %}
+        <tr class="click" data-href="{{ url_for('consult.visit', nric=r.nric) }}">
+          <td><b>{{ r.patient_name }}</b><div class="sub">{{ r.reviewedat|d if r.reviewedat else r.prescriptionstart|d }}</div></td>
+          <td>{{ r.genericname|title }} <span class="sub">{{ r|dose }}</span>
+            {% if r.reviewnotes %}<div class="sub" style="color:var(--red-text)">{{ r.reviewnotes }}</div>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="2" class="empty">Nothing returned.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

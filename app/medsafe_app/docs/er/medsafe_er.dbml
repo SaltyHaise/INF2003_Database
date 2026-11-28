@@ -1,0 +1,145 @@
+// MedSafe – PostgreSQL schema (paste into dbdiagram.io)
+// One diagram, three groups: people, clinical records, drug reference.
+
+Project MedSafe {
+  database_type: 'PostgreSQL'
+}
+
+// ---------------------------------------------------------------- people
+Table Patient {
+  NRIC varchar(9) [pk]
+  Name varchar(100) [not null]
+  DOB date [not null]
+  Sex char(1)
+  PhoneNumber varchar(20)
+}
+
+Table Doctor {
+  DoctorID int [pk]
+  Name varchar(100) [not null]
+  Hospital varchar(150)
+}
+
+Table Pharmacist {
+  PharmacistID int [pk]
+  Name varchar(100) [not null]
+}
+
+Table AppUser {
+  Username varchar(50) [pk]
+  PasswordHash text [not null, note: 'salted scrypt hash']
+  DoctorID int [unique, ref: - Doctor.DoctorID]
+  PharmacistID int [unique, ref: - Pharmacist.PharmacistID]
+  Note: 'CHECK exactly one of DoctorID / PharmacistID is set'
+}
+
+// ---------------------------------------------------------------- clinical records
+Table Diagnosis {
+  DiagnosisID int [pk]
+  NRIC varchar(9) [not null, ref: > Patient.NRIC]
+  DoctorID int [not null, ref: > Doctor.DoctorID, note: 'doctor who made the diagnosis']
+  DiseaseID int [not null, ref: > Disease.DiseaseID]
+  DateOfDiagnosis date [not null]
+}
+
+Table Prescription {
+  PrescriptionID int [pk]
+  DiagnosisID int [not null, ref: > Diagnosis.DiagnosisID]
+  PrescriberID int [not null, ref: > Doctor.DoctorID, note: 'doctor who wrote the prescription']
+  PrescriptionTemplateID int [not null, ref: > PrescriptionTemplate.PrescriptionTemplateID]
+  PrescriptionStart date [not null]
+  PrescriptionEnd date [note: 'NULL = ongoing; CHECK end >= start']
+  PharmacistID int [ref: > Pharmacist.PharmacistID, note: 'NULL until reviewed']
+  ReviewStatus varchar(20) [not null, note: 'Pending / Approved / Rejected']
+  ReviewedAt timestamp
+  ReviewNotes varchar(255)
+}
+
+Table IsAllergicTo {
+  NRIC varchar(9) [pk, ref: > Patient.NRIC]
+  IngredientID int [pk, ref: > ActiveIngredients.IngredientID]
+  Date date
+  Severity varchar(20)
+  Reactions varchar(255)
+}
+
+// ---------------------------------------------------------------- drug reference
+Table Disease {
+  DiseaseID int [pk]
+  Name varchar(150) [not null, unique]
+}
+
+Table Drug {
+  DrugID int [pk]
+  GenericName varchar(255) [not null, unique]
+}
+
+Table ToAddress {
+  DrugID int [pk, ref: > Drug.DrugID]
+  DiseaseID int [pk, ref: > Disease.DiseaseID]
+}
+
+Table PrescriptionTemplate {
+  PrescriptionTemplateID int [pk]
+  DrugID int [not null, ref: > Drug.DrugID]
+  dose_amount decimal
+  dose_unit varchar(20)
+  frequency varchar(50)
+  route varchar(50)
+  dosage_form varchar(80)
+}
+
+Table ActiveIngredients {
+  IngredientID int [pk]
+  IngredientName varchar(255) [not null, unique]
+}
+
+Table Contains {
+  DrugID int [pk, ref: > Drug.DrugID]
+  IngredientID int [pk, ref: > ActiveIngredients.IngredientID]
+}
+
+Table DrugtoDrugInteraction {
+  IngredientID_A int [pk, ref: > ActiveIngredients.IngredientID]
+  IngredientID_B int [pk, ref: > ActiveIngredients.IngredientID]
+  Symptom varchar(255) [pk]
+  Direction varchar(12) [not null]
+  LabelSaysAvoid boolean [not null]
+  ExampleSentence text
+  Note: 'CHECK IngredientID_A < IngredientID_B: each pair stored once'
+}
+
+Table SideEffects {
+  EffectID int [pk]
+  EffectName varchar(255) [not null, unique]
+}
+
+Table HasSideEffects {
+  IngredientID int [pk, ref: > ActiveIngredients.IngredientID]
+  EffectID int [pk, ref: > SideEffects.EffectID]
+}
+
+TableGroup people [color: #3B6FB6] {
+  Patient
+  Doctor
+  Pharmacist
+  AppUser
+}
+
+TableGroup clinical [color: #C0563B] {
+  Diagnosis
+  Prescription
+  IsAllergicTo
+}
+
+TableGroup drug_reference [color: #4A8C5C] {
+  Disease
+  Drug
+  ToAddress
+  PrescriptionTemplate
+  ActiveIngredients
+  Contains
+  DrugtoDrugInteraction
+  SideEffects
+  HasSideEffects
+}

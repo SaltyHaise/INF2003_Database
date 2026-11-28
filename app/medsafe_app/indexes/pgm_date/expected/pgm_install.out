@@ -1,0 +1,99 @@
+-- Installation, catalog definitions and advertised capabilities.
+CREATE EXTENSION pgm_date;
+SELECT amname, amtype FROM pg_am WHERE amname = 'pgm';
+ amname | amtype 
+--------+--------
+ pgm    | i
+(1 row)
+
+-- Every operator must be the btree operator of the same type and strategy.
+SELECT c.opcname, p.amopstrategy, p.amopopr::regoperator,
+       p.amopopr = b.amopopr AS same_as_btree
+FROM pg_amop p
+JOIN pg_opclass c ON c.opcfamily = p.amopfamily AND c.opcname IN ('date_pgm_ops', 'int4_pgm_ops')
+JOIN pg_opclass bc ON bc.opcname = CASE c.opcname WHEN 'date_pgm_ops' THEN 'date_ops' ELSE 'int4_ops' END
+     AND bc.opcmethod = (SELECT oid FROM pg_am WHERE amname = 'btree')
+JOIN pg_amop b ON b.amopfamily = bc.opcfamily AND b.amopstrategy = p.amopstrategy
+     AND b.amoplefttype = c.opcintype AND b.amoprighttype = c.opcintype
+ORDER BY 1, 2;
+   opcname    | amopstrategy |       amopopr       | same_as_btree 
+--------------+--------------+---------------------+---------------
+ date_pgm_ops |            1 | <(date,date)        | t
+ date_pgm_ops |            2 | <=(date,date)       | t
+ date_pgm_ops |            3 | =(date,date)        | t
+ date_pgm_ops |            4 | >=(date,date)       | t
+ date_pgm_ops |            5 | >(date,date)        | t
+ int4_pgm_ops |            1 | <(integer,integer)  | t
+ int4_pgm_ops |            2 | <=(integer,integer) | t
+ int4_pgm_ops |            3 | =(integer,integer)  | t
+ int4_pgm_ops |            4 | >=(integer,integer) | t
+ int4_pgm_ops |            5 | >(integer,integer)  | t
+(10 rows)
+
+SELECT opcname, amvalidate(oid) FROM pg_opclass WHERE opcname IN ('date_pgm_ops', 'int4_pgm_ops') ORDER BY 1;
+   opcname    | amvalidate 
+--------------+------------
+ date_pgm_ops | t
+ int4_pgm_ops | t
+(2 rows)
+
+-- amvalidate rejects an opclass whose operators are not btree date_ops.
+CREATE OPERATOR CLASS bad_pgm_ops FOR TYPE date USING pgm AS
+    OPERATOR 1 < (date, date), OPERATOR 3 <> (date, date);
+SELECT amvalidate(oid) FROM pg_opclass WHERE opcname = 'bad_pgm_ops';
+INFO:  pgm operator family of "bad_pgm_ops" contains invalid operator <>(date,date) with strategy 3
+DETAIL:  Only the btree date_ops or int4_ops operators for (date, date) or (integer, integer) are supported.
+INFO:  pgm operator class "bad_pgm_ops" is missing an operator for strategy 2
+INFO:  pgm operator class "bad_pgm_ops" is missing an operator for strategy 3
+INFO:  pgm operator class "bad_pgm_ops" is missing an operator for strategy 4
+INFO:  pgm operator class "bad_pgm_ops" is missing an operator for strategy 5
+ amvalidate 
+------------
+ f
+(1 row)
+
+DROP OPERATOR CLASS bad_pgm_ops USING pgm;
+SELECT p.name, pg_indexam_has_property(a.oid, p.name)
+FROM pg_am a,
+     unnest(ARRAY['can_order', 'can_unique', 'can_multi_col', 'can_include']) AS p(name)
+WHERE a.amname = 'pgm';
+     name      | pg_indexam_has_property 
+---------------+-------------------------
+ can_order     | f
+ can_unique    | t
+ can_multi_col | f
+ can_include   | f
+(4 rows)
+
+-- Unsupported definitions are refused (a unique index is supported: see pgm_unique).
+CREATE TABLE cap (d date, e date, n int, t text);
+CREATE INDEX ON cap USING pgm (d) WITH (epsilon = 63);
+ERROR:  invalid value for pgm option "epsilon": 63
+DETAIL:  Valid values are 16, 32, 64, 128 and 256.
+CREATE INDEX ON cap USING pgm (d) WITH (epsilon = 512);
+ERROR:  value 512 out of bounds for option "epsilon"
+DETAIL:  Valid values are between "16" and "256".
+CREATE INDEX ON cap USING pgm (d) WITH (foo = 1);
+ERROR:  unrecognized parameter "foo"
+CREATE UNIQUE INDEX ON cap USING pgm (d);
+CREATE INDEX ON cap USING pgm (d, e);
+ERROR:  access method "pgm" does not support multicolumn indexes
+CREATE INDEX ON cap USING pgm (d) INCLUDE (e);
+ERROR:  access method "pgm" does not support included columns
+CREATE INDEX ON cap USING pgm (t);
+ERROR:  data type text has no default operator class for access method "pgm"
+HINT:  You must specify an operator class for the index or define a default operator class for the data type.
+CREATE INDEX ON cap USING pgm (n);
+CREATE INDEX cap_ok ON cap USING pgm (d) WITH (epsilon = 256);
+ALTER INDEX cap_ok SET (epsilon = 100);
+ERROR:  invalid value for pgm option "epsilon": 100
+DETAIL:  Valid values are 16, 32, 64, 128 and 256.
+SELECT epsilon, n_keys, n_tids, total_pages FROM pgm_index_stats('cap_ok');
+ epsilon | n_keys | n_tids | total_pages 
+---------+--------+--------+-------------
+     256 |      0 |      0 |           1
+(1 row)
+
+SELECT * FROM pgm_index_stats('cap');
+ERROR:  "cap" is not a pgm index
+DROP TABLE cap;

@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% from "_macros.html" import alert_card, csrf with context %}
+{% block title %}Consult · {{ p.name }}{% endblock %}
+{% block content %}
+{# patient strip and allergies stay at the top; context on the left, the visit on the right #}
+<section class="card row" style="gap:18px; padding:14px 22px">
+  <div class="avatar">{{ p.name|initials }}</div>
+  <div>
+    <h1 style="font-size:22px">{{ p.name }}</h1>
+    <div class="muted small">{{ {'F': 'Female', 'M': 'Male'}.get(p.sex, 'Sex not recorded') }} · {{ p.dob|age }} yrs · <span class="mono">{{ p.nric }}</span></div>
+  </div>
+  <a class="btn" style="margin-left:auto" href="{{ url_for('patients.record', nric=p.nric) }}">Full record</a>
+</section>
+
+<div class="allergy-band consult-allergy">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+  <b>Allergies</b>
+  {% for a in allergies %}<span class="tagpill">{{ a.ingredientname }} — {{ (a.reactions or 'reaction not recorded')|lower }}, {{ (a.severity or '')|lower }}</span>
+  {% else %}<span>None recorded. Ask the patient and add any on the full record.</span>{% endfor %}
+</div>
+
+<section class="consult-grid">
+  <aside class="consult-ctx">
+    <div class="card">
+      <div class="card-head"><h2>Current medicines</h2><span class="right"><span class="src">PostgreSQL</span></span></div>
+      {% for m in active %}<div class="ctx-row"><b>{{ m.genericname }}</b><div class="sub">{{ m|dose }} · for {{ m.disease|lower }}</div></div>
+      {% else %}<p class="empty" style="margin:0">None.</p>{% endfor %}
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Conditions and history</h2><span class="right"><span class="src">PostgreSQL + MongoDB</span></span></div>
+      {% for g in dxs %}<div class="ctx-row">{{ g.disease }} <span class="sub">{{ g.dateofdiagnosis|mon }}</span></div>{% endfor %}
+      {% for h in history_lines %}<div class="ctx-row">{{ h.text }}{% if h.when %} <span class="sub">{{ h.when|mon }}</span>{% endif %}{% if h.flag %} <span class="chip risk">{{ h.flag }}</span>{% endif %}</div>{% endfor %}
+      {% if not dxs and not history_lines %}<p class="empty" style="margin:0">Nothing recorded.</p>{% endif %}
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Lab results</h2><span class="right"><span class="src">MongoDB</span></span></div>
+      {% for l in labs %}<div class="ctx-row row" style="justify-content:space-between"><span>{{ l.testName }}</span>
+        <span class="num nowrap"><span class="{{ 'flag-h' if l.flag == 'H' else 'flag-l' if l.flag == 'L' }}">{{ l.value }}{% if l.flag != 'N' %} {{ l.flag }}{% endif %}</span> <span class="sub">{{ l.unit }} · {{ l.collectedAt|d }}</span></span></div>
+      {% else %}<p class="empty" style="margin:0">{{ 'No lab results.' if mongo_ok else 'MongoDB unavailable.' }}</p>{% endfor %}
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Recent visits</h2><span class="right"><span class="src">MongoDB</span></span></div>
+      {% for v in visits %}<div class="ctx-row"><b>{{ v.visitDate|d }}</b> · {{ v.triage.chiefComplaint }}<div class="sub">{{ v.doctor.name }}{% if v.consultation.plan %} · {{ v.consultation.plan|truncate(90) }}{% endif %}</div></div>
+      {% else %}<p class="empty" style="margin:0">No earlier visits.</p>{% endfor %}
+    </div>
+  </aside>
+
+  <div>
+  <form method="post" id="visit-form" class="card" action="{{ url_for('consult.save', nric=p.nric) }}" novalidate>
+    {# first button = the one Enter presses: it only refreshes the page, never saves #}
+    <button type="submit" name="action" value="refresh" id="refresh-btn" hidden tabindex="-1">Refresh</button>
+    {{ csrf() }}
+    {% if visit_errors %}<div class="flash error" role="alert" style="margin-bottom:12px"><b>Nothing was saved yet.</b><ul style="margin:6px 0 0 18px; padding:0">{% for e in visit_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+    <h3 class="vstep">1. Reason for visit <span class="req">required</span></h3>
+    <input type="text" id="v-cc" name="complaint" maxlength="200" aria-label="Reason for visit" value="{{ vf.get('complaint', '') }}" placeholder="What the patient tells you: fever and cough for 4 days">
+
+    <h3 class="vstep">2. Examination <span class="muted small">optional</span></h3>
+      {% set has_vitals = namespace(v=false) %}{% for k in ['sbp', 'dbp', 'hr', 'temp', 'spo2', 'weight'] %}{% if vf.get(k) %}{% set has_vitals.v = true %}{% endif %}{% endfor %}
+    <details class="opt" {{ 'open' if has_vitals.v }}>
+      <summary>Vitals <span class="muted small">optional</span></summary>
+      <div class="fields vitals-row">
+        <div><label class="f" for="v-sbp">BP systolic</label><input type="number" id="v-sbp" name="sbp" min="50" max="260" value="{{ vf.get('sbp', '') }}"></div>
+        <div><label class="f" for="v-dbp">BP diastolic</label><input type="number" id="v-dbp" name="dbp" min="20" max="160" value="{{ vf.get('dbp', '') }}"></div>
+        <div><label class="f" for="v-hr">Heart rate</label><input type="number" id="v-hr" name="hr" min="20" max="250" value="{{ vf.get('hr', '') }}"></div>
+        <div><label class="f" for="v-t">Temp °C</label><input type="number" id="v-t" name="temp" min="30" max="44" step="0.1" value="{{ vf.get('temp', '') }}"></div>
+        <div><label class="f" for="v-spo2">SpO2 %</label><input type="number" id="v-spo2" name="spo2" min="50" max="100" value="{{ vf.get('spo2', '') }}"></div>
+        <div><label class="f" for="v-wt">Weight kg</label><input type="number" id="v-wt" name="weight" min="1" max="400" step="0.1" value="{{ vf.get('weight', '') }}"></div>
+      </div>
+    </details>
+
+    {% set has_opt = namespace(v=false) %}{% for k in ['symptoms', 'exam_systems', 'pain', 'hx_duration', 'hx_notes', 'pain_site', 'pain_trigger'] %}{% if vf.getlist(k)|select|list %}{% set has_opt.v = true %}{% endif %}{% endfor %}
+    <details class="opt" {{ 'open' if has_opt.v }}>
+      <summary>Symptoms and examination <span class="muted small">optional</span></summary>
+      <p class="opt-label">What the patient reports</p>
+    {% set picked = vf.getlist('symptoms') %}
+    <div class="picks" role="group" aria-label="Symptoms">
+      {% for code, label in EXAM_SYMPTOMS %}<label class="pick"><input type="checkbox" name="symptoms" value="{{ code }}" {{ 'checked' if code in picked }}><span>{{ label }}</span></label>{% endfor %}
+    </div>
+    <div class="fields" style="margin-top:10px">
+      <div><label class="f" for="v-pain">Pain 0–10</label><input type="number" id="v-pain" name="pain" min="0" max="10" value="{{ vf.get('pain', '') }}"></div>
+      <div><label class="f" for="v-dur">How long</label><input type="text" id="v-dur" name="hx_duration" maxlength="40" value="{{ vf.get('hx_duration', '') }}" placeholder="4 days"></div>
+      <div><label class="f" for="v-psite">Pain site</label><input type="text" id="v-psite" name="pain_site" maxlength="80" value="{{ vf.get('pain_site', '') }}" placeholder="right chest"></div>
+      <div><label class="f" for="v-ptrig">Worse with</label><input type="text" id="v-ptrig" name="pain_trigger" maxlength="80" value="{{ vf.get('pain_trigger', '') }}" placeholder="coughing"></div>
+    </div>
+    <div class="field" style="margin-top:10px"><label class="f" for="v-hx">Other answers</label><textarea id="v-hx" name="hx_notes" rows="2" maxlength="1000" placeholder="Yellow sputum. Took paracetamol at home. Grandson had flu last week.">{{ vf.get('hx_notes', '') }}</textarea></div>
+
+      <p class="opt-label">What you examined <span class="muted small">tick a body part to record findings</span></p>
+    {% set systems_on = vf.getlist('exam_systems') %}
+    <div class="picks" role="group" aria-label="Parts examined">
+      {% for s in EXAM_SYSTEMS %}<label class="pick sys"><input type="checkbox" name="exam_systems" value="{{ s.key }}" data-keywords="{{ s.keywords|join('|') }}" {{ 'checked' if s.key in systems_on }}><span>{{ s.label }}</span></label>{% endfor %}
+    </div>
+    <div class="exam-list">
+      {% for s in EXAM_SYSTEMS %}{% set got = vf.getlist('exam_' ~ s.key) %}
+      <div class="exam-sys" data-system="{{ s.key }}" {{ 'hidden' if s.key not in systems_on }}>
+        <span class="lbl">{{ s.label }}</span>
+        <div>
+          <div class="picks">
+            <label class="pick normal"><input type="checkbox" name="exam_{{ s.key }}" value="normal" {{ 'checked' if 'normal' in got }}><span>{{ s.normal }}</span></label>
+            {% for code, label in s.findings %}<label class="pick"><input type="checkbox" name="exam_{{ s.key }}" value="{{ code }}" {{ 'checked' if code in got }}><span>{{ label }}</span></label>{% endfor %}
+          </div>
+          <input type="text" name="exam_{{ s.key }}_note" maxlength="300" aria-label="{{ s.label }} details" placeholder="Details (side, size, where)" value="{{ vf.get('exam_' ~ s.key ~ '_note', '') }}" style="margin-top:6px">
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    </details>
+      <div class="field" style="margin-top:4px"><label class="f" for="v-note">Findings <span class="muted small">what you found</span></label>
+        <textarea id="v-note" name="note" rows="2" maxlength="3000" placeholder="Crackles right base, throat injected.">{{ vf.get('note', '') }}</textarea></div>
+
+    <h3 class="vstep" id="diagnosis">3. Diagnosis <span class="req">required</span></h3>
+    <div class="ac" id="dx-box" data-min="0" data-src="{{ url_for('api.diseases', nric=p.nric) }}">
+      <input type="text" id="v-dx" name="diagnosis_q" aria-label="Diagnosis" autocomplete="off"
+             placeholder="Click to see this patient's conditions, or type to search, e.g. urinary tract infection" value="{{ vf.get('diagnosis_q', '') }}">
+      <input type="hidden" name="disease_id" value="{{ vf.get('disease_id', '') }}">
+    </div>
+    {% if diagnosis %}<div class="hint">{% if diagnosis.existing %}Already diagnosed {{ diagnosis.existing.dateofdiagnosis|mon }}: this visit is filed under it.{% else %}New for this patient: it's added to their diagnoses when you save.{% endif %}</div>{% endif %}
+
+    <h3 class="vstep" id="medicines">4. Medicines <span class="muted small">tick one or more, or none</span></h3>
+    {% if not treat %}
+      <p class="muted small" style="margin:0">Choose the diagnosis above: the medicines for it appear here, each checked against this patient.</p>
+    {% else %}
+      <input type="hidden" name="treat_shown" value="{{ treat }}">{% for s in selected %}<input type="hidden" name="drug_order" value="{{ s.drugid }}">{% endfor %}
+      <div class="row" style="margin-bottom:10px">
+        <span class="small">Medicines for <b>{{ treat_name|lower }}</b>, checked against this patient{% if selected %} and the {{ selected|length }} ticked{% endif %}</span>
+        <span class="right"><span class="src">PostgreSQL · ToAddress ⋈ Drug</span></span>
+      </div>
+      <div class="tbl-wrap"><table class="tbl boxed meds">
+        <thead><tr><th></th><th>Medicine</th><th>Interacts with</th><th>Allergy</th><th>History &amp; labs</th><th>Common side effects</th><th>Result</th></tr></thead>
+        <tbody>
+    {% for c in candidates %}
+      {% set ck = c.check %}
+      <tr class="pickrow {{ 'sel' if c.picked }}">
+        <td><input type="checkbox" name="drug_ids" value="{{ c.drugid }}" aria-label="Prescribe {{ c.genericname }}" {{ 'checked' if c.picked }}></td>
+        <td><b>{{ c.genericname }}</b>
+          <div class="sub">{% if c.templates %}{{ c.templates[0]|formroute or 'Template' }}{% if c.templates|length > 1 %} · {{ c.templates|length }} templates{% endif %}{% else %}No dose template yet{% endif %}
+          {% if c.searched %} · <span class="chip today">added by search</span>{% endif %}</div></td>
+        <td class="small warn-text">
+          {% set groups = {} %}{% set avoid = [] %}{% set now_ = [] %}
+          {% for i in ck.interactions %}{% set _ = groups.setdefault(i.withDrug, []).append(i.effect|effect) %}{% if i.severity == 'avoid' %}{% set _ = avoid.append(i.withDrug) %}{% endif %}{% if i.sameVisit %}{% set _ = now_.append(i.withDrug) %}{% endif %}{% endfor %}
+          {% for d, effs in groups.items() %}<div class="ix-line"><b>{{ d|lower }}</b>{% if d in now_ %} <span class="chip today">ticked</span>{% endif %} {{ effs|unique|join(', ') }}{% if d in avoid %} <span class="chip ret">avoid</span>{% endif %}</div>{% endfor %}
+          {% for x in ck.duplicates %}<div>{% if x.sameVisit %}{{ x.ingredient|lower }} also in {{ x.withDrug|lower }} <span class="chip today">ticked</span>{% else %}Already taking {{ x.ingredient }}{% endif %}</div>{% endfor %}
+          {% if not groups and not ck.duplicates %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td class="small warn-text">{% for a in ck.allergies %}<div>{{ a.ingredient }} ({{ a.severity }})</div>{% else %}<span class="muted">—</span>{% endfor %}</td>
+        <td class="small warn-text">
+          {% for h in ck.history %}<div>{{ h.condition }}{% if h.when %} {{ h.when|mon }}{% endif %}</div>{% endfor %}
+          {% for l in ck.labs %}<div>{{ l.test|labname }} {{ l.value }} {{ l.unit }}</div>{% endfor %}
+          {% if not ck.history and not ck.labs %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td class="small">{{ ck.side_effects|join(', ') or '—' }}</td>
+        <td>{% if ck.alerts %}{% set n = ck.alerts|group_alerts|length %}<span class="pill-warn">{{ n }} alert{{ 's' if n != 1 }}</span>{% else %}<span class="pill-ok">No alerts found</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">No medicines are linked to this condition in the reference data. Search for one below.</td></tr>
+    {% endfor %}
+        </tbody>
+      </table></div>
+      <div class="row" style="margin-top:10px">
+        <span class="small">Not listed?</span>
+        <div class="ac" id="drugsearch-box" style="flex:1; min-width:240px; max-width:420px" data-src="{{ url_for('api.drugs') }}">
+          <input type="search" aria-label="Search any medicine" placeholder="Search any medicine to add it" autocomplete="off">
+          <input type="hidden" name="drug_search_id" value="">
+        </div>
+        <span class="faint small">"No alerts found" means nothing is recorded in our data, not that it's safe.</span>
+      </div>
+
+      {% for sel in selected %}{% set ck = sel.check %}{% set k = sel.drugid %}
+      <div class="rx-panel rx-card" id="rx-{{ k }}" data-drug="{{ sel.genericname|lower }}" data-se="{{ ck.side_effects|join(', ') }}">
+        <div class="split">
+          <div>
+            <div class="row" style="margin-bottom:10px">
+              <h3 style="margin:0">{{ loop.index }}. {{ sel.genericname|title }}</h3>
+              <button type="button" class="linkbtn right" data-untick="{{ k }}">Remove</button>
+            </div>
+            <label class="f">Dose</label>
+            <div class="stack" style="gap:8px">
+              {% set chosen = vf.get('template_' ~ k) or (sel.templates[0].prescriptiontemplateid|string if sel.templates else 'custom') %}
+              {% for t in sel.templates %}
+              <label class="tpl"><input type="radio" name="template_{{ k }}" value="{{ t.prescriptiontemplateid }}" {{ 'checked' if chosen == t.prescriptiontemplateid|string }}>
+                <span data-say="{{ t|dose }}{% if t.route %}, {{ t.route|lower }}{% endif %}">{{ t|dose }}{% if t.route %}, {{ t.route|lower }}{% endif %}{% if t.dosage_form %} · {{ t.dosage_form|lower }}{% endif %}</span>
+                <span class="right">Template #{{ t.prescriptiontemplateid }}</span></label>
+              {% endfor %}
+              <label class="tpl"><input type="radio" name="template_{{ k }}" value="custom" {{ 'checked' if chosen == 'custom' }}>
+                <span>Custom — write my own</span><span class="right">Saved as a new template</span></label>
+            </div>
+            <div class="fields custom-fields" style="margin-top:12px">
+              <div><label class="f" for="dose_amount_{{ k }}">Dose</label><input type="number" step="any" min="0" id="dose_amount_{{ k }}" name="dose_amount_{{ k }}" value="{{ vf.get('dose_amount_' ~ k, '') }}" placeholder="400"></div>
+              <div><label class="f" for="dose_unit_{{ k }}">Unit</label><input type="text" id="dose_unit_{{ k }}" name="dose_unit_{{ k }}" value="{{ vf.get('dose_unit_' ~ k, 'mg') }}"></div>
+              <div style="grid-column: span 2"><label class="f" for="frequency_{{ k }}">Frequency</label><input type="text" id="frequency_{{ k }}" name="frequency_{{ k }}" value="{{ vf.get('frequency_' ~ k, '') }}" placeholder="3 times daily after food"></div>
+              <div><label class="f" for="route_{{ k }}">Route</label>
+                <select id="route_{{ k }}" name="route_{{ k }}">{% for r in ['ORAL', 'TOPICAL', 'INHALATION', 'INTRAVENOUS', 'INTRAMUSCULAR', 'SUBCUTANEOUS', 'OPHTHALMIC', 'NASAL', 'RECTAL', 'TRANSDERMAL'] %}<option {{ 'selected' if vf.get('route_' ~ k) == r }}>{{ r }}</option>{% endfor %}</select></div>
+              <div><label class="f" for="dosage_form_{{ k }}">Form</label><input type="text" id="dosage_form_{{ k }}" name="dosage_form_{{ k }}" value="{{ vf.get('dosage_form_' ~ k, 'TABLET') }}"></div>
+            </div>
+            <div class="fields" style="margin-top:14px">
+              <div><label class="f" for="start_{{ k }}">Start</label><input type="date" id="start_{{ k }}" name="start_{{ k }}" min="{{ today().isoformat() }}" value="{{ vf.get('start_' ~ k) or today().isoformat() }}" required></div>
+              <div><label class="f" for="days_{{ k }}">Days</label><input type="number" id="days_{{ k }}" name="days_{{ k }}" min="1" max="365" value="{{ vf.get('days_' ~ k, '14') }}"><div class="hint">Blank = ongoing</div></div>
+              <div><label class="f">End</label><div class="reasonbox end-preview">—</div></div>
+            </div>
+          </div>
+          <div class="stack">
+            {% if ck.alerts %}
+            <div class="alertbox">
+              {% set grouped = ck.alerts|group_alerts %}
+              <b>{{ grouped|length }} alert{{ 's' if grouped|length != 1 }} for this medicine</b>
+              <div class="stack" style="gap:8px; margin-top:10px">{% for a in grouped %}{{ alert_card(a) }}{% endfor %}</div>
+            </div>
+            <div>
+              <label class="f" for="reason_{{ k }}">Reason to proceed <span class="req">required</span></label>
+              <textarea id="reason_{{ k }}" name="reason_{{ k }}" maxlength="1000" rows="2" placeholder="Short course, gastro-protection added, INR review booked">{{ vf.get('reason_' ~ k, '') }}</textarea>
+            </div>
+            {% else %}
+            <div class="alertbox none"><b>No alerts found.</b> Nothing about this medicine is recorded against this patient's medicines, allergies, history, recent labs or the other medicines ticked.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      {% if selected %}<p class="hint" style="margin-top:10px">
+        {% if treat_dx %}Recorded under the existing diagnosis of {{ treat_dx.disease|lower }} ({{ treat_dx.dateofdiagnosis|d }}).
+        {% else %}Recorded under the new diagnosis of {{ treat_name|lower }}.{% endif %}</p>{% endif %}
+    {% endif %}
+
+    <h3 class="vstep">5. Advice to patient <span class="muted small">optional: what you explained</span></h3>
+    {% if selected %}
+    <button type="button" class="btn sm" id="advice-draft" style="margin-bottom:8px">Add how to take {{ 'it' if selected|length == 1 else 'each medicine' }} and side effects</button>
+    {% endif %}
+    <textarea id="v-advice" name="advice" rows="3" maxlength="2000" aria-label="Advice to patient" placeholder="Rest and fluids. Return if breathless or fever lasts over 3 days.">{{ vf.get('advice', '') }}</textarea>
+    <div class="hint">Saved with the visit{% if selected %} and shown to the pharmacist, who can repeat it when handing over the medicines{% endif %}.</div>
+
+    <div class="row save-row">
+      <label class="small" for="v-fu">Follow up in</label>
+      <input type="number" id="v-fu" name="follow_up" min="1" max="365" style="width:80px" value="{{ vf.get('follow_up', '') }}"><span class="small muted">days</span>
+      <span style="margin-left:auto"><button class="btn primary" name="action" value="save">{% if selected %}Save visit and send {{ selected|length }} prescription{{ 's' if selected|length > 1 }} to pharmacy{% else %}Save visit{% endif %}</button></span>
+    </div>
+  </form>
+  </div>
+</section>
+{% endblock %}

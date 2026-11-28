@@ -1,0 +1,5 @@
+config,phase,tps,n,median_ms,p95_ms,delta_entries
+btree,first,1544.968247,15448,0.618,0.788,
+btree,later,1538.064881,15379,0.62,0.796,
+pgm64,first,1491.466448,14913,0.628,0.818,14913
+pgm64,later,1520.159009,15200,0.628,0.803,30113

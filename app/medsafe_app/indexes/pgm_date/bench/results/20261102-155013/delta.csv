@@ -1,0 +1,17 @@
+dataset,config,query,n,median_ms,p95_ms,mean_rows,mean_shared_hit,mean_shared_read,plan_nodes,inserted,index_bytes
+skew_1m,btree,eq_hit,100,0.131,0.513,295.5,285.9,0,Bitmap Index Scan,0,7118848
+skew_1m,btree,range_7d,50,0.639,1.335,1652.8,1396.8,0,Bitmap Index Scan,0,7118848
+skew_1m,btree,eq_hit,100,0.098,0.363,295.8,286.2,0,Bitmap Index Scan,1000,7118848
+skew_1m,btree,range_7d,50,0.5395,1.116,1654.6,1398.4,0,Bitmap Index Scan,1000,7118848
+skew_1m,btree,eq_hit,100,0.12,0.47,298.5,288.8,0,Bitmap Index Scan,10000,7135232
+skew_1m,btree,range_7d,50,0.564,1.23,1669.3,1410.7,0,Bitmap Index Scan,10000,7135232
+skew_1m,btree,eq_hit,100,0.157,0.542,326.0,315.1,0,Bitmap Index Scan,100000,8724480
+skew_1m,btree,range_7d,50,0.6665,1.298,1817.3,1535.4,0,Bitmap Index Scan,100000,8724480
+skew_1m,pgm64,eq_hit,100,0.135,0.45,295.5,287.2,0,Bitmap Index Scan,0,6078464
+skew_1m,pgm64,range_7d,50,0.614,1.299,1652.8,1397.7,0,Bitmap Index Scan,0,6078464
+skew_1m,pgm64,eq_hit,100,0.116,0.47,295.8,289.4,0,Bitmap Index Scan,1000,6094848
+skew_1m,pgm64,range_7d,50,0.5945,1.532,1654.6,1401.3,0,Bitmap Index Scan,1000,6094848
+skew_1m,pgm64,eq_hit,100,0.161,0.459,298.5,305.1,0,Bitmap Index Scan,10000,6201344
+skew_1m,pgm64,range_7d,50,0.648,1.377,1669.3,1426.6,0,Bitmap Index Scan,10000,6201344
+skew_1m,pgm64,eq_hit,100,0.43,0.743,326.0,464.4,0,Bitmap Index Scan,100000,7290880
+skew_1m,pgm64,range_7d,50,0.8775,1.788,1817.3,1684.1,0,Bitmap Index Scan,100000,7290880

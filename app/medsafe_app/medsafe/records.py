@@ -65,7 +65,13 @@ def history_title(e):
     return e.get("code", {}).get("display", e["eventType"])
 
 
+FACT_LABELS = {"relation": "Relative", "ageAtOnset": "age at onset", "performedAt": "done at",
+               "packYears": "pack-years", "unitsPerWeek": "units a week", "quitDate": "quit",
+               "bodySite": "site", "outcome": "outcome", "severity": "severity"}
+
+
 def history_facts(e):
+    """Details of a history event as short readable phrases, e.g. ("Relative", "mother")."""
     skip = {"notes", "smokingStatus"}
     facts = []
     for k, v in (e.get("details") or {}).items():
@@ -73,7 +79,8 @@ def history_facts(e):
             continue
         if isinstance(v, datetime):
             v = v.strftime("%d %b %Y")
-        facts.append((k, v))
+        label = FACT_LABELS.get(k) or "".join(" " + c.lower() if c.isupper() else c for c in k)
+        facts.append((label, v))
     return facts
 
 
@@ -88,6 +95,18 @@ def encounters(nric, search=None, limit=8):
         f["$text"] = {"$search": search}
     cur = mongo().encounters.find(f).sort("visitDate", DESCENDING).limit(limit)
     return list(cur)
+
+
+def attach_prescriptions(visits):
+    """Give each visit (MongoDB encounters) the prescriptions written in it, read from
+    PostgreSQL in one query by the visit's prescriptionIds. A visit and its prescriptions
+    then always show together. Sets v["rx"] (in the order the visit lists them)."""
+    ids = sorted({i for v in visits for i in v.get("prescriptionIds") or []})
+    rows = {r["prescriptionid"]: r for r in query(
+        "SELECT * FROM v_prescription_detail WHERE PrescriptionID = ANY(%s)", (ids,))} if ids else {}
+    for v in visits:
+        v["rx"] = [rows[i] for i in v.get("prescriptionIds") or [] if i in rows]
+    return visits
 
 
 def labs(nric):

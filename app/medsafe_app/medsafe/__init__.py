@@ -10,7 +10,7 @@ import secrets
 from dotenv import load_dotenv
 from flask import Flask, abort, request, session
 
-from . import db, outbox, util
+from . import db, exam, outbox, util
 
 
 def create_app():
@@ -26,15 +26,17 @@ def create_app():
 
     db.init_app(app)
     util.init_app(app)
+    exam.init_app(app)
 
     from .auth import bp as auth_bp
     from .api import bp as api_bp
+    from .consult import bp as consult_bp
     from .doctor import bp as doctor_bp
     from .patients import bp as patients_bp
     from .pharmacist import bp as pharmacist_bp
     from .reference import bp as reference_bp
     from .insights import bp as insights_bp
-    for bp in (auth_bp, api_bp, doctor_bp, patients_bp, pharmacist_bp, reference_bp, insights_bp):
+    for bp in (auth_bp, api_bp, consult_bp, doctor_bp, patients_bp, pharmacist_bp, reference_bp, insights_bp):
         app.register_blueprint(bp)
 
     # --- simple CSRF protection for every form POST ------------------------------

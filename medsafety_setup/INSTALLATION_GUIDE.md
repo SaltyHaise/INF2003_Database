@@ -24,8 +24,9 @@ INF2003_Database/
     mongodb/      medsafety_setup_mongo.js       check_setup_mongo.js     medsafety_examples_mongo.js
     mysql/        (not used: we're using PostgreSQL)
     README.md     what's in the tables and collections
-    SETUP_GUIDE.md   this file
+    INSTALLATION_GUIDE.md   this file
   app/medsafe_app/   the Flask app (Part 3)
+  README.md       start here: where to find everything, demo steps
 ```
 
 In the steps below, replace `C:/path/to/INF2003_Database` with where you cloned it.
@@ -167,7 +168,12 @@ PG_DSN=postgresql://postgres:YOUR_PASSWORD@localhost:5432/medsafety
 python run.py
 ```
 
-Open **http://127.0.0.1:5000** and pick a doctor or pharmacist to sign in as (demo sign-in, no password).
+Open **http://127.0.0.1:5000** and sign in. On its first start the app creates one login per doctor and pharmacist (table `AppUser`, passwords stored as salted hashes):
+
+| Role | Usernames | Password |
+|---|---|---|
+| Doctor | `doctor1` … `doctor8` (e.g. `doctor3` = Dr Ganesh Iyer) | `medsafe123` |
+| Pharmacist | `pharmacist1` … `pharmacist5` (e.g. `pharmacist5` = Amanda Goh) | `medsafe123` |
 
 On every start, the app creates its own views, trigger and search indexes in PostgreSQL (`app/medsafe_app/sql/app_objects_postgres.sql`). Re-running the PostgreSQL setup script removes them; the next app start puts them back.
 
@@ -178,7 +184,7 @@ On every start, the app creates its own views, trigger and search indexes in Pos
 | Doctor, e.g. Dr Ganesh Iyer | **Prescribe** → patient *Deepa d/o Raju* → condition *Osteoarthritis of knee* → **Check medications** | Ibuprofen and naproxen each show **5 alerts** |
 | Pharmacist, e.g. Chong Wai Kit | **Review queue** | Pending prescriptions, the ones with serious alerts first |
 
-The full demo walkthrough is in `app/medsafe_app/README.md`.
+The full demo walkthrough is in `README.md` at the top of the repo.
 
 ---
 
