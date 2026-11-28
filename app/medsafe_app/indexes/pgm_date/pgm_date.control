@@ -1,0 +1,7 @@
+# pgm_date extension
+comment = 'PGM (Piecewise Geometric Model) learned index access method for date and int4'
+default_version = '1.0'
+# No $libdir prefix, so dynamic_library_path is searched (PG18 extension_control_path setups).
+module_pathname = 'pgm_date'
+relocatable = true
+superuser = true

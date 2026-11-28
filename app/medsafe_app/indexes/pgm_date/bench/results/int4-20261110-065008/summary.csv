@@ -1,0 +1,81 @@
+dataset,config,query,n,median_ms,p95_ms,mean_rows,mean_shared_hit,mean_shared_read,plan_nodes
+seq,seq,eq_hit,200,154.4135,157.198,1.0,44248,0,Seq Scan
+seq,seq,range_100,100,170.8055,171.383,100.0,44248,0,Seq Scan
+seq,seq,range_10k,30,171.173,174.681,10000.0,44248,0,Seq Scan
+seq,seq,range_100k,10,173.1025,173.446,100000.0,44248,0,Seq Scan
+seq,btree,eq_hit,200,0.004,0.012,1.0,4,0,Index Scan
+seq,btree,range_100,100,0.01,0.022,100.0,4.7,0,Index Scan
+seq,btree,range_10k,30,0.5625,0.792,10000.0,75.6,0,Index Scan
+seq,btree,range_100k,10,5.4565,5.521,100000.0,720,0,Index Scan
+seq,pgm16,eq_hit,200,0.003,0.015,1.0,5.0,0,Index Scan
+seq,pgm16,range_100,100,0.0085,0.019,100.0,5.8,0,Index Scan
+seq,pgm16,range_10k,30,0.505,0.518,10000.0,59.8,0,Index Scan
+seq,pgm16,range_100k,10,4.9535,4.995,100000.0,524.2,0,Index Scan
+seq,pgm64,eq_hit,200,0.003,0.011,1.0,5.1,0,Index Scan
+seq,pgm64,range_100,100,0.009,0.018,100.0,5.9,0,Index Scan
+seq,pgm64,range_10k,30,0.503,0.638,10000.0,59.8,0,Index Scan
+seq,pgm64,range_100k,10,4.9685,7.689,100000.0,524.4,0,Index Scan
+seq,pgm256,eq_hit,200,0.003,0.016,1.0,5.7,0,Index Scan
+seq,pgm256,range_100,100,0.009,0.018,100.0,6.3,0,Index Scan
+seq,pgm256,range_10k,30,0.497,0.548,10000.0,60.1,0,Index Scan
+seq,pgm256,range_100k,10,4.882,4.925,100000.0,524.6,0,Index Scan
+gap,seq,eq_hit,200,154.6325,158.126,1.0,44248,0,Seq Scan
+gap,seq,range_100,100,171.3235,175.608,25.7,44248,0,Seq Scan
+gap,seq,range_10k,30,170.9015,172.015,2500.6,44248,0,Seq Scan
+gap,seq,range_100k,10,172.564,173.461,25000.7,44248,0,Seq Scan
+gap,btree,eq_hit,200,0.0045,0.019,1.0,4,0,Index Scan
+gap,btree,range_100,100,0.005,0.007,25.7,4.1,0,Index Scan
+gap,btree,range_10k,30,0.147,0.177,2500.6,22.0,0,Index Scan
+gap,btree,range_100k,10,1.39,1.495,25000.7,183.1,0,Index Scan
+gap,pgm16,eq_hit,200,0.003,0.014,1.0,5.1,0,Index Scan
+gap,pgm16,range_100,100,0.004,0.006,25.7,5.3,0,Index Scan
+gap,pgm16,range_10k,30,0.13,0.135,2500.6,21,0,Index Scan
+gap,pgm16,range_100k,10,1.2655,1.277,25000.7,137.5,0,Index Scan
+gap,pgm64,eq_hit,200,0.003,0.007,1.0,5.2,0,Index Scan
+gap,pgm64,range_100,100,0.005,0.007,25.7,5.4,0,Index Scan
+gap,pgm64,range_10k,30,0.154,0.215,2500.6,21,0,Index Scan
+gap,pgm64,range_100k,10,1.246,1.252,25000.7,137.5,0,Index Scan
+gap,pgm256,eq_hit,200,0.007,0.014,1.0,5.7,0,Index Scan
+gap,pgm256,range_100,100,0.005,0.005,25.7,5.8,0,Index Scan
+gap,pgm256,range_10k,30,0.1285,0.136,2500.6,21.5,0,Index Scan
+gap,pgm256,range_100k,10,1.2365,1.259,25000.7,137.5,0,Index Scan
+blocky,seq,eq_hit,200,153.46,156.413,1.0,44248,0,Seq Scan
+blocky,seq,range_100,100,170.3,173.977,92.9,44248,0,Seq Scan
+blocky,seq,range_10k,30,170.5235,172.911,481.9,44248,0,Seq Scan
+blocky,seq,range_100k,10,170.7645,173.607,430.7,44248,0,Seq Scan
+blocky,btree,eq_hit,200,0.003,0.006,1.0,4,0,Index Scan
+blocky,btree,range_100,100,0.01,0.01,92.9,4.7,0,Index Scan
+blocky,btree,range_10k,30,0.0335,0.06,481.9,7.6,0,Index Scan
+blocky,btree,range_100k,10,0.029,0.045,430.7,7.2,0,Index Scan
+blocky,pgm16,eq_hit,200,0.051,0.06,1.0,24.0,0,Index Scan
+blocky,pgm16,range_100,100,0.057,0.061,92.9,24.9,0,Index Scan
+blocky,pgm16,range_10k,30,0.086,0.104,481.9,28.5,0,Index Scan
+blocky,pgm16,range_100k,10,0.074,0.088,430.7,28,0,Index Scan
+blocky,pgm64,eq_hit,200,0.051,0.098,1.0,24.2,0,Index Scan
+blocky,pgm64,range_100,100,0.057,0.092,92.9,24.9,0,Index Scan
+blocky,pgm64,range_10k,30,0.083,0.12,481.9,28.6,0,Index Scan
+blocky,pgm64,range_100k,10,0.128,0.156,430.7,28,0,Index Scan
+blocky,pgm256,eq_hit,200,0.051,0.081,1.0,24.6,0,Index Scan
+blocky,pgm256,range_100,100,0.057,0.069,92.9,25.2,0,Index Scan
+blocky,pgm256,range_10k,30,0.083,0.121,481.9,28.6,0,Index Scan
+blocky,pgm256,range_100k,10,0.074,0.087,430.7,28,0,Index Scan
+shuffled,seq,eq_hit,200,154.0665,156.694,1.0,44248,0,Seq Scan
+shuffled,seq,range_100,100,195.79,213.588,100.0,44248,0,Seq Scan
+shuffled,seq,range_10k,30,189.8645,211.903,10000.0,44248,0,Seq Scan
+shuffled,seq,range_100k,10,183.5625,219.153,100000.0,44248,0,Seq Scan
+shuffled,btree,eq_hit,200,0.004,0.017,1.0,4,0,Index Scan
+shuffled,btree,range_100,100,0.1045,0.184,100.0,103.2,0,Bitmap Index Scan
+shuffled,btree,range_10k,30,4.6465,5.231,10000.0,8986.7,0,Bitmap Index Scan
+shuffled,btree,range_100k,10,24.955,26.806,100000.0,39944,0,Bitmap Index Scan
+shuffled,pgm16,eq_hit,200,0.003,0.006,1.0,5.0,0,Index Scan
+shuffled,pgm16,range_100,100,0.1045,0.173,100.0,104.3,0,Bitmap Index Scan
+shuffled,pgm16,range_10k,30,4.5675,5.236,10000.0,8970.9,0,Bitmap Index Scan
+shuffled,pgm16,range_100k,10,24.897,25.63,100000.0,39748.7,0,Bitmap Index Scan
+shuffled,pgm64,eq_hit,200,0.004,0.007,1.0,5.1,0,Index Scan
+shuffled,pgm64,range_100,100,0.1035,0.182,100.0,104.4,0,Bitmap Index Scan
+shuffled,pgm64,range_10k,30,4.5105,5.068,10000.0,8971.1,0,Bitmap Index Scan
+shuffled,pgm64,range_100k,10,25.4125,26.384,100000.0,39748.8,0,Bitmap Index Scan
+shuffled,pgm256,eq_hit,200,0.009,0.014,1.0,5.5,0,Index Scan
+shuffled,pgm256,range_100,100,0.104,0.178,100.0,104.6,0,Bitmap Index Scan
+shuffled,pgm256,range_10k,30,4.583,5.146,10000.0,8971.5,0,Bitmap Index Scan
+shuffled,pgm256,range_100k,10,24.5525,24.842,100000.0,39749.4,0,Bitmap Index Scan

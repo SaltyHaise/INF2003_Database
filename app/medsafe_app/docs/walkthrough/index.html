@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedSafe walkthrough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clear handover for teammates: what each screen does and which database it touches.
+   IDEA: a planning-office review binder: numbered plates, each with a ruled caption.
+   PICTURE: the screenshots themselves, large, on white panels.
+   COLOUR and TYPE: stone ground, black ink, brick accent; Schibsted Grotesk throughout.
+   LAYOUT: sticky chapter links, then numbered steps: hanging number, caption, plate. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5d5750,#a8a199);
+  --panel:light-dark(#ffffff,#211e1b);--rule:light-dark(#cfcac2,#36312c);--acc:light-dark(#c8371e,#ef6a4f);
+  --pg:light-dark(#2f5b8a,#8fb5df);--mg:light-dark(#2f7a4f,#7fc79c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:20px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 14px;text-wrap:balance;font-weight:700}
+.lede{max-width:68ch;margin:0;font-size:17px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;color:var(--mute);font-size:14px}
+.meta b{color:var(--ink);font-weight:500}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-block:1px solid var(--rule)}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:8px max(5vw,16px);overflow-x:auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:6px;font-weight:500;font-size:15px;min-height:44px;display:flex;align-items:center}
+nav a:hover,nav a:focus-visible{background:var(--panel);outline:none}
+nav a:focus-visible{box-shadow:0 0 0 2px var(--acc)}
+@media(max-width:900px){nav{position:static}}
+section{border-bottom:1px solid var(--rule)}
+section h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 6px}
+section>.wrap>p.intro{margin:0 0 28px;color:var(--mute);max-width:70ch}
+.step{display:grid;grid-template-columns:72px minmax(0,1fr);gap:0 20px;padding:22px 0;border-top:1px solid var(--rule)}
+.num{font-size:32px;font-weight:700;color:var(--acc);line-height:1;font-variant-numeric:tabular-nums}
+.cap h3{margin:0 0 4px;font-size:19px;line-height:1.25}
+.cap p{margin:0 0 6px;max-width:72ch}
+.db{display:inline-block;font-size:13px;font-weight:500;padding:2px 8px;border-radius:4px;margin:2px 6px 2px 0;border:1px solid currentColor}
+.db.pg{color:var(--pg)}.db.mg{color:var(--mg)}
+.shot{grid-column:2;margin-top:12px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:8px;position:relative}
+.shot button{all:unset;display:block;width:100%;cursor:zoom-in;border-radius:4px}
+.shot button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.shot img{display:block;width:100%;height:auto;border-radius:4px}
+.shot.tall:not(.open) img{max-height:760px;object-fit:cover;object-position:top}
+.shot.tall:not(.open)::after{content:"";position:absolute;left:8px;right:8px;bottom:8px;height:90px;border-radius:0 0 4px 4px;background:linear-gradient(transparent,var(--panel));pointer-events:none}
+.more{grid-column:2;margin-top:8px;font-size:14px;color:var(--mute)}
+.shot.narrow{max-width:760px}
+@media(max-width:600px){.step{grid-template-columns:44px minmax(0,1fr);gap:0 12px}.num{font-size:24px}.shot{grid-column:1/-1}.more{grid-column:1/-1}}
+footer{color:var(--mute);font-size:14px}
+.lb{position:fixed;inset:0;z-index:20;background:rgba(10,9,8,.86);display:none;overflow:auto;padding:24px;cursor:zoom-out}
+.lb.on{display:block}.lb img{display:block;max-width:min(1600px,100%);margin:0 auto;border-radius:6px}
+.lb button{position:fixed;top:12px;right:12px;min-width:44px;min-height:44px;border:0;border-radius:6px;background:#fff;color:#141210;font:500 15px "Schibsted Grotesk",sans-serif;padding:0 14px;cursor:pointer}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>MedSafe: every screen, in the order you'd use it</h1>
+  <p class="lede">A doctor signs in, finds Deepa d/o Raju (86, on warfarin), records a knee-pain visit and prescribes three medicines in one go. A pharmacist then returns one, approves another, and the doctor sees the result. Each step notes which database it reads or writes.</p>
+  <div class="meta"><span>Branch <b>joseph</b> at 541dabc</span><span>Demo data, synthetic patients</span><span>Taken 19 Nov 2026</span><span>Click a screenshot to see it whole</span></div>
+</div></header>
+<nav aria-label="Sections"><div class="scroll" id="toc"></div></nav>
+<main id="main"></main>
+<div class="lb" id="lb" role="dialog" aria-label="Screenshot"><button type="button">Close</button><img alt=""></div>
+<footer class="band"><div class="wrap">Logins: doctors <b>doctor1</b>–<b>doctor8</b>, pharmacists <b>pharmacist1</b>–<b>pharmacist5</b>, password <b>medsafe123</b>. Screens were captured with the app running locally against the setup data.</div></footer>
+<script>
+{
+const S = [
+ {id:"sign-in", t:"Sign in", intro:"Each doctor and pharmacist has one login. The role decides which pages they can open.", steps:[
+  ["01_login","Sign-in page","Username and password; demo accounts listed under the form.",["pg:AppUser"]],
+  ["02_login_wrong","Wrong password","The same message for a wrong username or a wrong password, so it doesn't reveal which usernames exist. Passwords are stored as salted hashes.",["pg:AppUser"]]]},
+ {id:"patients", t:"Doctor: patients", intro:"Finding a patient and reading their record before the visit.", steps:[
+  ["03_doctor_home","Consult home","Search for the patient to start a visit. Your recent visits list the medicines prescribed in each one and their status; prescriptions the pharmacist returned are on the right.",["mg:encounters","pg:v_prescription_detail"]],
+  ["04_patients","Patient records, A–Z","Patients by first letter, served by the B-tree index on (first letter, name).",["pg:Patient"]],
+  ["05_patients_letter_D","Letter D","One letter is one index lookup, already in name order.",["pg:ix_patient_name_letter"]],
+  ["06_patient_search","Search by name or NRIC","Searching “deep” has one match, so it opens Deepa’s record directly.",["pg:trigram index on Patient.Name"]],
+  ["07_record_top","Patient record","Allergies banner, active medications (from a view), diagnoses, and medical history.",["pg:v_active_medications","pg:Diagnosis","mg:patient_history"]],
+  ["08_record_history","Medical history","Events of different shapes in one collection: family history, past conditions, procedures, smoking status. The bleeding-risk tag on peptic ulcer drives a safety alert later.",["mg:patient_history"]],
+  ["09_record_visits","Visits and notes","Each visit with vitals, a note, and the prescriptions written in it with their review status. Notes are searchable through a text index.",["mg:encounters","pg:Prescription"],"narrow"],
+  ["10_record_labs","Lab results","Latest value per test with the trend. Her INR of 3.6 is above target and reduced kidney function (eGFR 55) will raise alerts.",["mg:lab_results"],"narrow"],
+  ["11_new_patient","New patient","Add a patient with NRIC, name, date of birth, sex and phone.",["pg:Patient"]]]},
+ {id:"consult", t:"Doctor: consultation", intro:"One page from the reason for the visit to the prescription. Only the reason and the diagnosis are required.", steps:[
+  ["12_consult_steps_1_3","Steps 1 to 3: reason, examination, diagnosis","Reason for visit, optional vitals, symptoms and examination findings from a fixed vocabulary (joints: swollen), then the diagnosis. The search lists her existing diagnoses first.",["mg:encounters","pg:Disease"]],
+  ["13_consult_medicine_list","Step 4: medicines for osteoarthritis","Each medicine linked to the diagnosis, checked against her current medicines, allergies, history and labs, with common side effects. Fewest alerts first.",["pg:ToAddress","pg:DrugtoDrugInteraction","mg:lab_rules"]],
+  ["14_consult_search_add","Tick several, search for more","Ibuprofen and tramadol are ticked, and each now shows the other as “ticked” with serotonin syndrome. The search below adds any medicine, here paracetamol + ibuprofen.",["pg:Drug"]],
+  ["15_consult_three_medicines","One dose card per medicine","Three cards, each with its dose, dates and alerts, including alerts between the medicines of this visit (ibuprofen is in two of them). The advice button drafts how to take each one.",["pg:PrescriptionTemplate","mg:lab_results","mg:patient_history"]],
+  ["16_save_needs_reasons","Save refused: reasons needed","Every medicine with alerts needs a reason to proceed. Nothing is saved until all three are complete.",[]],
+  ["17_saved_flash","Saved: one visit, three prescriptions","The diagnosis and all three prescriptions go into PostgreSQL in one transaction; the visit goes into MongoDB listing all three IDs. If any part fails, nothing is saved.",["pg:Prescription","mg:encounters","mg:prescription_audit"]],
+  ["18_saved_visit_with_prescriptions","The visit on her record","History, examination, advice and the three prescriptions, all waiting for the pharmacist.",["mg:encounters","pg:Prescription"],"narrow"],
+  ["19_add_history_form","Add a history event","Past condition, procedure, smoking or alcohol. A new smoking status closes the previous one.",["mg:patient_history"]]]},
+ {id:"reference", t:"Reference and insights", intro:"Looking up any medicine, and reports across all patients.", steps:[
+  ["20_reference","Drug reference","All 2,202 drugs from the FDA data, A–Z, with their active ingredients.",["pg:Drug","pg:Contains"]],
+  ["21_reference_warfarin","Warfarin","Products containing it and its recorded interactions, stored per ingredient, with “label says avoid” marked.",["pg:DrugtoDrugInteraction"]],
+  ["22_insights","Insights","Patients currently taking interacting medicines, patients on more medicines than average, most prescribed drugs, and what pharmacists did with prescriptions sent despite alerts.",["pg:views, window functions","mg:aggregation pipelines"]]]},
+ {id:"pharmacist", t:"Pharmacist", intro:"Every prescription is checked a second time before it is dispensed.", steps:[
+  ["23_queue","Review queue","Prescriptions waiting for review, those with alerts first.",["pg:v_pending_reviews"]],
+  ["24_queue_ibuprofen","Reviewing ibuprofen","The other prescriptions from the same visit, the exact alerts the doctor saw, the doctor’s reason and the advice given, then a checklist.",["mg:prescription_audit","pg:Prescription"]],
+  ["25_return_needs_note","Return refused without a note","The page asks for a note to the doctor first, and a PostgreSQL trigger enforces the same rule underneath.",["pg:trigger"]],
+  ["26_returned","Returned with a note","“Two NSAID sources. Please choose one.” The status changes in PostgreSQL and the decision is added to the audit record in MongoDB.",["pg:Prescription","mg:prescription_audit"]],
+  ["27_approved","Tramadol approved and dispensed","Approving uses a guarded update, so two pharmacists can’t both approve the same prescription.",["pg:Prescription","mg:prescription_audit"]],
+  ["28_dispensed","Reviewed prescriptions","Everything approved or returned, with the pharmacist and the note.",["pg:v_prescription_detail"]]]},
+ {id:"back-to-doctor", t:"Back to the doctor", intro:"The loop closes, and each role stays in its own pages.", steps:[
+  ["29_doctor_sees_return","The doctor sees the return","The returned ibuprofen and the pharmacist’s note are on Consult home; the visit list shows the new statuses.",["pg:v_prescription_detail","mg:encounters"]],
+  ["30_doctor_blocked_from_queue","Doctors can't open pharmacist pages","Opening the review queue as a doctor is refused.",[]]]}
+];
+const tall = new Set(["12_consult_steps_1_3","15_consult_three_medicines","22_insights","24_queue_ibuprofen","18_saved_visit_with_prescriptions"]);
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const tag = d => { const [k, v] = d.split(":"); return `<span class="db ${k}">${k === "pg" ? "PostgreSQL" : "MongoDB"} · ${esc(v)}</span>`; };
+let n = 0;
+document.getElementById("toc").innerHTML = S.map(s => `<a href="#${s.id}">${s.t}</a>`).join("");
+document.getElementById("main").innerHTML = S.map(s => `
+ <section class="band" id="${s.id}"><div class="wrap">
+  <h2>${s.t}</h2><p class="intro">${s.intro}</p>
+  ${s.steps.map(([f, h, p, dbs, cls]) => { n++; const t = tall.has(f); return `
+   <div class="step">
+    <div class="num">${String(n)}</div>
+    <div class="cap"><h3>${esc(h)}</h3><p>${esc(p)}</p>${dbs.map(tag).join("")}</div>
+    <div class="shot ${t ? "tall" : ""} ${cls || ""}"><button type="button" aria-label="Show the whole screenshot: ${esc(h)}" aria-expanded="false"><img src="img/${f}.webp" alt="${esc(h)}" loading="lazy"></button></div>
+    ${t ? `<div class="more">Long page: click to show all of it.</div>` : ""}
+   </div>`; }).join("")}
+ </div></section>`).join("");
+document.getElementById("main").addEventListener("click", e => {
+  const b = e.target.closest(".shot button"); if (!b) return;
+  const s = b.parentElement;
+  if (s.classList.contains("tall")) { const o = s.classList.toggle("open"); b.setAttribute("aria-expanded", o); }
+  else { const im = b.querySelector("img"); lb.querySelector("img").src = im.src; lb.querySelector("img").alt = im.alt; lb.classList.add("on"); lb.querySelector("button").focus(); }
+});
+const lb = document.getElementById("lb");
+lb.addEventListener("click", () => lb.classList.remove("on"));
+document.addEventListener("keydown", e => { if (e.key === "Escape") lb.classList.remove("on"); });
+}
+</script>
+</body>
+</html>

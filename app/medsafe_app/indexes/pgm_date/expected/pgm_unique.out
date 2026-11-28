@@ -1,0 +1,180 @@
+-- Unique pgm indexes (int4 and date): build, insert, update, foreign keys,
+-- ON CONFLICT and the refused cases. Concurrency is in specs/pgm_unique.spec.
+CREATE TABLE u (id int, v text);
+INSERT INTO u SELECT g, 'x' FROM generate_series(1, 1000) g;
+INSERT INTO u VALUES (10, 'dup');
+CREATE UNIQUE INDEX u_pgm ON u USING pgm (id);              -- duplicated key: refused
+ERROR:  could not create unique index "u_pgm"
+DETAIL:  Key (id)=(10) is duplicated.
+DELETE FROM u WHERE v = 'dup';
+CREATE UNIQUE INDEX u_pgm ON u USING pgm (id);
+SELECT indisunique, indisvalid FROM pg_index WHERE indexrelid = 'u_pgm'::regclass;
+ indisunique | indisvalid 
+-------------+------------
+ t           | t
+(1 row)
+
+-- inserts and updates
+INSERT INTO u VALUES (10, 'dup');                           -- duplicate of a base key
+ERROR:  duplicate key value violates unique constraint "u_pgm"
+DETAIL:  Key (id)=(10) already exists.
+INSERT INTO u VALUES (5000, 'ok');
+INSERT INTO u VALUES (5000, 'dup');                         -- duplicate of a delta key
+ERROR:  duplicate key value violates unique constraint "u_pgm"
+DETAIL:  Key (id)=(5000) already exists.
+INSERT INTO u VALUES (NULL, 'n1'), (NULL, 'n2');            -- NULLs never conflict
+UPDATE u SET id = 11 WHERE id = 12;                         -- key change to a taken key
+ERROR:  duplicate key value violates unique constraint "u_pgm"
+DETAIL:  Key (id)=(11) already exists.
+UPDATE u SET v = 'y' WHERE id = 12;                         -- same key, new index entry
+UPDATE u SET v = 'z' WHERE id = 12;
+UPDATE u SET id = 12000 WHERE id = 12;                      -- key change to a free key
+INSERT INTO u VALUES (12, 'reuse');                         -- old key is free again
+SELECT count(*) FROM u;
+ count 
+-------
+  1004
+(1 row)
+
+-- delete and re-insert the same key in one transaction; a duplicate inside a
+-- transaction is caught, and the rollback leaves the key free
+BEGIN; DELETE FROM u WHERE id = 20; INSERT INTO u VALUES (20, 'again'); COMMIT;
+SELECT v FROM u WHERE id = 20;
+   v   
+-------
+ again
+(1 row)
+
+BEGIN; INSERT INTO u VALUES (6000, 'a'); INSERT INTO u VALUES (6000, 'b'); ROLLBACK;
+ERROR:  duplicate key value violates unique constraint "u_pgm"
+DETAIL:  Key (id)=(6000) already exists.
+INSERT INTO u VALUES (6000, 'c');
+-- After VACUUM removes dead entries, their keys can be used again.
+DELETE FROM u WHERE id BETWEEN 100 AND 199;
+VACUUM u;
+INSERT INTO u SELECT g, 'back' FROM generate_series(100, 199) g;
+SELECT count(*) FROM u WHERE id BETWEEN 100 AND 199;
+ count 
+-------
+   100
+(1 row)
+
+-- uniqueness holds under the planner's own choice of plan
+SET enable_seqscan = off;
+EXPLAIN (COSTS OFF) SELECT v FROM u WHERE id = 20;
+         QUERY PLAN          
+-----------------------------
+ Index Scan using u_pgm on u
+   Index Cond: (id = 20)
+(2 rows)
+
+SELECT v FROM u WHERE id = 20;
+   v   
+-------
+ again
+(1 row)
+
+RESET enable_seqscan;
+-- a unique pgm index can be the target of foreign keys and ON CONFLICT
+CREATE TABLE child (cid int, uid int REFERENCES u (id));
+INSERT INTO child VALUES (1, 10);
+INSERT INTO child VALUES (2, 99999);
+ERROR:  insert or update on table "child" violates foreign key constraint "child_uid_fkey"
+DETAIL:  Key (uid)=(99999) is not present in table "u".
+DELETE FROM u WHERE id = 10;
+ERROR:  update or delete on table "u" violates foreign key constraint "child_uid_fkey" on table "child"
+DETAIL:  Key (id)=(10) is still referenced from table "child".
+INSERT INTO u VALUES (30, 'c') ON CONFLICT (id) DO NOTHING;
+INSERT INTO u VALUES (31, 'c') ON CONFLICT (id) DO UPDATE SET v = 'upd' RETURNING id, v;
+ id |  v  
+----+-----
+ 31 | upd
+(1 row)
+
+INSERT INTO u VALUES (7000, 'new') ON CONFLICT (id) DO NOTHING RETURNING id, v;
+  id  |  v  
+------+-----
+ 7000 | new
+(1 row)
+
+-- but PostgreSQL only lets btree back a constraint
+ALTER TABLE u ADD CONSTRAINT u_pk PRIMARY KEY USING INDEX u_pgm;
+ERROR:  index "u_pgm" is not a btree
+LINE 1: ALTER TABLE u ADD CONSTRAINT u_pk PRIMARY KEY USING INDEX u_...
+                          ^
+ALTER TABLE u ADD CONSTRAINT u_uq UNIQUE USING INDEX u_pgm;
+ERROR:  index "u_pgm" is not a btree
+LINE 1: ALTER TABLE u ADD CONSTRAINT u_uq UNIQUE USING INDEX u_pgm;
+                          ^
+-- date keys
+CREATE TABLE d (x date, n int);
+INSERT INTO d VALUES ('2026-01-01', 1);
+CREATE UNIQUE INDEX d_pgm ON d USING pgm (x);
+INSERT INTO d VALUES ('2026-01-01', 2);
+ERROR:  duplicate key value violates unique constraint "d_pgm"
+DETAIL:  Key (x)=(01-01-2026) already exists.
+INSERT INTO d VALUES ('2026-01-02', 3);
+INSERT INTO d VALUES ('infinity', 4), ('-infinity', 5);
+INSERT INTO d VALUES ('infinity', 6);
+ERROR:  duplicate key value violates unique constraint "d_pgm"
+DETAIL:  Key (x)=(infinity) already exists.
+-- refused: NULLS NOT DISTINCT, multicolumn, INCLUDE
+CREATE UNIQUE INDEX ON u USING pgm (id) NULLS NOT DISTINCT;
+ERROR:  pgm indexes do not support NULLS NOT DISTINCT
+DETAIL:  NULLs are not indexed, so they cannot be checked for uniqueness.
+CREATE UNIQUE INDEX ON u USING pgm (id, id);
+ERROR:  access method "pgm" does not support multicolumn indexes
+CREATE UNIQUE INDEX ON u USING pgm (id) INCLUDE (v);
+ERROR:  access method "pgm" does not support included columns
+-- partial unique index: uniqueness applies only inside the predicate
+CREATE TABLE pu (k int, active bool);
+CREATE UNIQUE INDEX pu_pgm ON pu USING pgm (k) WHERE active;
+INSERT INTO pu VALUES (1, true), (1, false), (1, false);
+INSERT INTO pu VALUES (1, true);
+ERROR:  duplicate key value violates unique constraint "pu_pgm"
+DETAIL:  Key (k)=(1) already exists.
+UPDATE pu SET active = true WHERE k = 1 AND NOT active;
+ERROR:  duplicate key value violates unique constraint "pu_pgm"
+DETAIL:  Key (k)=(1) already exists.
+-- CREATE UNIQUE INDEX CONCURRENTLY, also with a duplicate
+CREATE TABLE cc (k int);
+INSERT INTO cc SELECT g FROM generate_series(1, 2000) g;
+CREATE UNIQUE INDEX CONCURRENTLY cc_pgm ON cc USING pgm (k);
+INSERT INTO cc VALUES (5);
+ERROR:  duplicate key value violates unique constraint "cc_pgm"
+DETAIL:  Key (k)=(5) already exists.
+DROP INDEX cc_pgm;
+INSERT INTO cc VALUES (5);
+CREATE UNIQUE INDEX CONCURRENTLY cc_pgm ON cc USING pgm (k);
+ERROR:  could not create unique index "cc_pgm"
+DETAIL:  Key (k)=(5) is duplicated.
+SELECT indisvalid FROM pg_index WHERE indexrelid = 'cc_pgm'::regclass;
+ indisvalid 
+------------
+ f
+(1 row)
+
+DROP INDEX cc_pgm;
+-- REINDEX keeps a unique index unique
+REINDEX INDEX u_pgm;
+INSERT INTO u VALUES (5000, 'again');
+ERROR:  duplicate key value violates unique constraint "u_pgm"
+DETAIL:  Key (id)=(5000) already exists.
+-- ON CONFLICT: a speculative insert that loses to an existing (base or delta) key
+INSERT INTO u VALUES (5000, 'spec') ON CONFLICT (id) DO NOTHING RETURNING id;
+ id 
+----
+(0 rows)
+
+INSERT INTO u VALUES (200, 'spec') ON CONFLICT (id) DO UPDATE SET v = 'spec-upd' RETURNING id, v;
+ id  |    v     
+-----+----------
+ 200 | spec-upd
+(1 row)
+
+INSERT INTO u VALUES (8001, 'spec'), (8001, 'spec2') ON CONFLICT (id) DO NOTHING RETURNING id, v;
+  id  |  v   
+------+------
+ 8001 | spec
+(1 row)
+

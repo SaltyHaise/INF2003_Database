@@ -1,0 +1,172 @@
+Parsed test spec with 2 sessions
+
+starting permutation: s1_begin s1_new s2_insert s1_new s1_commit s1_new
+step s1_begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step s1_new: SELECT count(*) AS new_date FROM iso WHERE d = '2030-01-01';
+new_date
+--------
+       0
+(1 row)
+
+step s2_insert: INSERT INTO iso SELECT 5000 + i, '2030-01-01' FROM generate_series(1, 700) i;
+step s1_new: SELECT count(*) AS new_date FROM iso WHERE d = '2030-01-01';
+new_date
+--------
+       0
+(1 row)
+
+step s1_commit: COMMIT;
+step s1_new: SELECT count(*) AS new_date FROM iso WHERE d = '2030-01-01';
+new_date
+--------
+     700
+(1 row)
+
+
+starting permutation: s1_begin s2_begin s1_insert s2_insert s1_new s2_new s1_commit s2_commit s1_new
+step s1_begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step s2_begin: BEGIN;
+step s1_insert: INSERT INTO iso SELECT 7000 + i, '2030-01-01' FROM generate_series(1, 700) i;
+step s2_insert: INSERT INTO iso SELECT 5000 + i, '2030-01-01' FROM generate_series(1, 700) i;
+step s1_new: SELECT count(*) AS new_date FROM iso WHERE d = '2030-01-01';
+new_date
+--------
+     700
+(1 row)
+
+step s2_new: SELECT count(*) AS new_date FROM iso WHERE d = '2030-01-01';
+new_date
+--------
+     700
+(1 row)
+
+step s1_commit: COMMIT;
+step s2_commit: COMMIT;
+step s1_new: SELECT count(*) AS new_date FROM iso WHERE d = '2030-01-01';
+new_date
+--------
+    1400
+(1 row)
+
+
+starting permutation: s1_begin s1_old s1_new s2_update s1_old s1_new s1_commit s1_old s1_new
+step s1_begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step s1_old: SELECT count(*) AS old_date FROM iso WHERE d = '2020-01-05';
+old_date
+--------
+     100
+(1 row)
+
+step s1_new: SELECT count(*) AS new_date FROM iso WHERE d = '2030-01-01';
+new_date
+--------
+       0
+(1 row)
+
+step s2_update: UPDATE iso SET d = '2030-01-01' WHERE d = '2020-01-05' AND id < 300;
+step s1_old: SELECT count(*) AS old_date FROM iso WHERE d = '2020-01-05';
+old_date
+--------
+     100
+(1 row)
+
+step s1_new: SELECT count(*) AS new_date FROM iso WHERE d = '2030-01-01';
+new_date
+--------
+       0
+(1 row)
+
+step s1_commit: COMMIT;
+step s1_old: SELECT count(*) AS old_date FROM iso WHERE d = '2020-01-05';
+old_date
+--------
+      70
+(1 row)
+
+step s1_new: SELECT count(*) AS new_date FROM iso WHERE d = '2030-01-01';
+new_date
+--------
+      30
+(1 row)
+
+
+starting permutation: s1_begin s1_old s2_delete s2_vacuum s1_old s1_commit s2_vacuum s1_old s2_old
+step s1_begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step s1_old: SELECT count(*) AS old_date FROM iso WHERE d = '2020-01-05';
+old_date
+--------
+     100
+(1 row)
+
+step s2_delete: DELETE FROM iso WHERE d = '2020-01-05';
+step s2_vacuum: VACUUM iso;
+step s1_old: SELECT count(*) AS old_date FROM iso WHERE d = '2020-01-05';
+old_date
+--------
+     100
+(1 row)
+
+step s1_commit: COMMIT;
+step s2_vacuum: VACUUM iso;
+step s1_old: SELECT count(*) AS old_date FROM iso WHERE d = '2020-01-05';
+old_date
+--------
+       0
+(1 row)
+
+step s2_old: SELECT count(*) AS old_date FROM iso WHERE d = '2020-01-05';
+old_date
+--------
+       0
+(1 row)
+
+
+starting permutation: s1_begin s1_cursor s1_fetch1 s2_delete s2_vacuum s1_fetchall s1_commit s1_old
+step s1_begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step s1_cursor: DECLARE c CURSOR FOR SELECT id FROM iso WHERE d = '2020-01-05';
+step s1_fetch1: FETCH 1 FROM c;
+id
+--
+ 4
+(1 row)
+
+step s2_delete: DELETE FROM iso WHERE d = '2020-01-05';
+step s2_vacuum: VACUUM iso;
+step s1_fetchall: SELECT fetch_rest('c') AS rest;
+rest
+----
+  99
+(1 row)
+
+step s1_commit: COMMIT;
+step s1_old: SELECT count(*) AS old_date FROM iso WHERE d = '2020-01-05';
+old_date
+--------
+       0
+(1 row)
+
+
+starting permutation: s2_delete_other s1_begin s1_cursor s1_fetch1 s2_vacuum s1_fetchall s1_commit s2_old
+step s2_delete_other: DELETE FROM iso WHERE d = '2020-01-07';
+step s1_begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step s1_cursor: DECLARE c CURSOR FOR SELECT id FROM iso WHERE d = '2020-01-05';
+step s1_fetch1: FETCH 1 FROM c;
+id
+--
+ 4
+(1 row)
+
+step s2_vacuum: VACUUM iso;
+step s1_fetchall: SELECT fetch_rest('c') AS rest;
+rest
+----
+  99
+(1 row)
+
+step s1_commit: COMMIT;
+step s2_old: SELECT count(*) AS old_date FROM iso WHERE d = '2020-01-05';
+old_date
+--------
+     100
+(1 row)
+

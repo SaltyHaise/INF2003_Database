@@ -1,0 +1,121 @@
+Parsed test spec with 2 sessions
+
+starting permutation: s1_begin s1_insert s2_insert s1_commit s2_rows
+step s1_begin: BEGIN;
+step s1_insert: INSERT INTO uq VALUES (500, 's1');
+step s2_insert: INSERT INTO uq VALUES (500, 's2'); <waiting ...>
+step s1_commit: COMMIT;
+step s2_insert: <... completed>
+ERROR:  duplicate key value violates unique constraint "uq_pgm"
+step s2_rows: SELECT id, v FROM uq WHERE id IN (5, 6, 500, 501, 502, 600) ORDER BY id, v;
+ id|v   
+---+----
+  5|base
+  6|base
+500|s1  
+(3 rows)
+
+
+starting permutation: s1_begin s1_insert s2_insert s1_rollback s2_rows
+step s1_begin: BEGIN;
+step s1_insert: INSERT INTO uq VALUES (500, 's1');
+step s2_insert: INSERT INTO uq VALUES (500, 's2'); <waiting ...>
+step s1_rollback: ROLLBACK;
+step s2_insert: <... completed>
+step s2_rows: SELECT id, v FROM uq WHERE id IN (5, 6, 500, 501, 502, 600) ORDER BY id, v;
+ id|v   
+---+----
+  5|base
+  6|base
+500|s2  
+(3 rows)
+
+
+starting permutation: s1_begin s1_insert s2_other s1_commit s2_rows
+step s1_begin: BEGIN;
+step s1_insert: INSERT INTO uq VALUES (500, 's1');
+step s2_other: INSERT INTO uq VALUES (502, 's2');
+step s1_commit: COMMIT;
+step s2_rows: SELECT id, v FROM uq WHERE id IN (5, 6, 500, 501, 502, 600) ORDER BY id, v;
+ id|v   
+---+----
+  5|base
+  6|base
+500|s1  
+502|s2  
+(4 rows)
+
+
+starting permutation: s1_begin s1_delete s2_reuse5 s1_commit s2_rows
+step s1_begin: BEGIN;
+step s1_delete: DELETE FROM uq WHERE id = 5;
+step s2_reuse5: INSERT INTO uq VALUES (5, 's2'); <waiting ...>
+step s1_commit: COMMIT;
+step s2_reuse5: <... completed>
+step s2_rows: SELECT id, v FROM uq WHERE id IN (5, 6, 500, 501, 502, 600) ORDER BY id, v;
+id|v   
+--+----
+ 5|s2  
+ 6|base
+(2 rows)
+
+
+starting permutation: s1_begin s1_delete s2_reuse5 s1_rollback s2_rows
+step s1_begin: BEGIN;
+step s1_delete: DELETE FROM uq WHERE id = 5;
+step s2_reuse5: INSERT INTO uq VALUES (5, 's2'); <waiting ...>
+step s1_rollback: ROLLBACK;
+step s2_reuse5: <... completed>
+ERROR:  duplicate key value violates unique constraint "uq_pgm"
+step s2_rows: SELECT id, v FROM uq WHERE id IN (5, 6, 500, 501, 502, 600) ORDER BY id, v;
+id|v   
+--+----
+ 5|base
+ 6|base
+(2 rows)
+
+
+starting permutation: s1_begin s1_update s2_reuse6 s1_commit s2_rows
+step s1_begin: BEGIN;
+step s1_update: UPDATE uq SET id = 600 WHERE id = 6;
+step s2_reuse6: INSERT INTO uq VALUES (6, 's2'); <waiting ...>
+step s1_commit: COMMIT;
+step s2_reuse6: <... completed>
+step s2_rows: SELECT id, v FROM uq WHERE id IN (5, 6, 500, 501, 502, 600) ORDER BY id, v;
+ id|v   
+---+----
+  5|base
+  6|s2  
+600|base
+(3 rows)
+
+
+starting permutation: s1_begin s1_update s2_take600 s1_commit s2_rows
+step s1_begin: BEGIN;
+step s1_update: UPDATE uq SET id = 600 WHERE id = 6;
+step s2_take600: INSERT INTO uq VALUES (600, 's2'); <waiting ...>
+step s1_commit: COMMIT;
+step s2_take600: <... completed>
+ERROR:  duplicate key value violates unique constraint "uq_pgm"
+step s2_rows: SELECT id, v FROM uq WHERE id IN (5, 6, 500, 501, 502, 600) ORDER BY id, v;
+ id|v   
+---+----
+  5|base
+600|base
+(2 rows)
+
+
+starting permutation: s1_begin s1_update s2_take600 s1_rollback s2_rows
+step s1_begin: BEGIN;
+step s1_update: UPDATE uq SET id = 600 WHERE id = 6;
+step s2_take600: INSERT INTO uq VALUES (600, 's2'); <waiting ...>
+step s1_rollback: ROLLBACK;
+step s2_take600: <... completed>
+step s2_rows: SELECT id, v FROM uq WHERE id IN (5, 6, 500, 501, 502, 600) ORDER BY id, v;
+ id|v   
+---+----
+  5|base
+  6|base
+600|s2  
+(3 rows)
+

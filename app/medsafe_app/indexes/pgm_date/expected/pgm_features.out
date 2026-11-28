@@ -1,0 +1,139 @@
+-- Persistence variants and index flavours. Uses pgm_check() from pgm_query.sql.
+-- Unlogged table: the init fork holds an empty metapage.
+CREATE UNLOGGED TABLE ul (id int, d date);
+INSERT INTO ul SELECT i, DATE '2020-01-01' + i % 300 FROM generate_series(1, 3000) i;
+CREATE INDEX ul_pgm ON ul USING pgm (d);
+INSERT INTO ul VALUES (5000, '2020-02-02');
+SELECT pgm_check('ul', $$d = '2020-02-02'$$), pgm_check('ul', $$d > '2020-10-01'$$);
+ pgm_check | pgm_check 
+-----------+-----------
+ ok 11     | ok 250
+(1 row)
+
+-- Temporary table (local buffers).
+CREATE TEMP TABLE tt (id int, d date);
+INSERT INTO tt SELECT i, DATE '1999-01-01' + i % 800 FROM generate_series(1, 3000) i;
+CREATE INDEX tt_pgm ON tt USING pgm (d);
+INSERT INTO tt VALUES (5000, '1999-12-31');
+DELETE FROM tt WHERE id < 100;
+VACUUM tt;
+SELECT pgm_check('tt', $$d = '1999-12-31'$$), pgm_check('tt', $$d < '1999-03-01'$$);
+ pgm_check | pgm_check 
+-----------+-----------
+ ok 5      | ok 177
+(1 row)
+
+-- Partial index: only rows matching the predicate are indexed.
+CREATE TABLE pt (id int, d date, active bool);
+INSERT INTO pt SELECT i, DATE '2020-01-01' + i % 500, i % 3 = 0 FROM generate_series(1, 6000) i;
+CREATE INDEX pt_pgm ON pt USING pgm (d) WHERE active;
+INSERT INTO pt VALUES (9000, '2020-03-03', true), (9001, '2020-03-03', false);
+SELECT pgm_check('pt', $$active AND d = '2020-03-03'$$),
+       pgm_check('pt', $$active AND d BETWEEN '2020-02-01' AND '2020-02-10'$$);
+ pgm_check | pgm_check 
+-----------+-----------
+ ok 5      | ok 40
+(1 row)
+
+-- Expression index on a date-valued expression.
+CREATE TABLE ex (id int, ts timestamp);
+INSERT INTO ex SELECT i, TIMESTAMP '2020-01-01' + i * INTERVAL '7 hours' FROM generate_series(1, 4000) i;
+CREATE INDEX ex_pgm ON ex USING pgm ((ts::date));
+SELECT pgm_check('ex', $$ts::date = '2020-03-01'$$), pgm_check('ex', $$ts::date < '2020-01-05'$$);
+ pgm_check | pgm_check 
+-----------+-----------
+ ok 4      | ok 13
+(1 row)
+
+-- Partitioned table: one pgm index per partition.
+CREATE TABLE pp (id int, d date) PARTITION BY RANGE (d);
+CREATE TABLE pp_old PARTITION OF pp FOR VALUES FROM (MINVALUE) TO ('2020-01-01');
+CREATE TABLE pp_new PARTITION OF pp FOR VALUES FROM ('2020-01-01') TO (MAXVALUE);
+CREATE INDEX pp_pgm ON pp USING pgm (d);
+INSERT INTO pp SELECT i, DATE '2019-06-01' + i % 400 FROM generate_series(1, 4000) i;
+SELECT count(*) FROM pg_class c JOIN pg_am a ON a.oid = c.relam
+WHERE a.amname = 'pgm' AND c.relname LIKE 'pp_%';
+ count 
+-------
+     3
+(1 row)
+
+SET enable_seqscan = off;
+EXPLAIN (COSTS OFF) SELECT count(*) FROM pp WHERE d BETWEEN '2019-12-30' AND '2020-01-02';
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Aggregate
+   ->  Append
+         ->  Bitmap Heap Scan on pp_old pp_1
+               Recheck Cond: ((d >= '12-30-2019'::date) AND (d <= '01-02-2020'::date))
+               ->  Bitmap Index Scan on pp_old_d_idx
+                     Index Cond: ((d >= '12-30-2019'::date) AND (d <= '01-02-2020'::date))
+         ->  Bitmap Heap Scan on pp_new pp_2
+               Recheck Cond: ((d >= '12-30-2019'::date) AND (d <= '01-02-2020'::date))
+               ->  Bitmap Index Scan on pp_new_d_idx
+                     Index Cond: ((d >= '12-30-2019'::date) AND (d <= '01-02-2020'::date))
+(10 rows)
+
+SELECT count(*) FROM pp WHERE d BETWEEN '2019-12-30' AND '2020-01-02';
+ count 
+-------
+    40
+(1 row)
+
+RESET enable_seqscan;
+SELECT count(*) FROM pp WHERE d BETWEEN '2019-12-30' AND '2020-01-02';
+ count 
+-------
+    40
+(1 row)
+
+-- pgm_index_stats is not granted to PUBLIC and only accepts pgm indexes.
+CREATE ROLE pgm_nobody;
+SET ROLE pgm_nobody;
+SELECT * FROM pgm_index_stats('ul_pgm');
+ERROR:  permission denied for function pgm_index_stats
+RESET ROLE;
+DROP ROLE pgm_nobody;
+SELECT * FROM pgm_index_stats('dx_bt_d');
+ERROR:  "dx_bt_d" is not a pgm index
+-- Each scan counts as one index search (EXPLAIN "Index Searches") and in
+-- pg_stat_user_indexes; the search runs inside the executor node.
+SET enable_seqscan = off;
+EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF)
+SELECT count(*) FROM ul WHERE d = '2020-02-02';
+                             QUERY PLAN                              
+---------------------------------------------------------------------
+ Aggregate (actual rows=1.00 loops=1)
+   ->  Bitmap Heap Scan on ul (actual rows=11.00 loops=1)
+         Recheck Cond: (d = '02-02-2020'::date)
+         Heap Blocks: exact=11
+         ->  Bitmap Index Scan on ul_pgm (actual rows=11.00 loops=1)
+               Index Cond: (d = '02-02-2020'::date)
+               Index Searches: 1
+(7 rows)
+
+SET enable_bitmapscan = off;
+EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF)
+SELECT count(*) FROM ul WHERE d = '2020-02-02';
+                           QUERY PLAN                            
+-----------------------------------------------------------------
+ Aggregate (actual rows=1.00 loops=1)
+   ->  Index Scan using ul_pgm on ul (actual rows=11.00 loops=1)
+         Index Cond: (d = '02-02-2020'::date)
+         Index Searches: 1
+(4 rows)
+
+RESET enable_seqscan;
+RESET enable_bitmapscan;
+SELECT pg_stat_force_next_flush();
+ pg_stat_force_next_flush 
+--------------------------
+ 
+(1 row)
+
+SELECT idx_scan >= 2 AS counted FROM pg_stat_user_indexes WHERE indexrelname = 'ul_pgm';
+ counted 
+---------
+ t
+(1 row)
+
