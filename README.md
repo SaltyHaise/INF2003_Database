@@ -8,6 +8,7 @@ MedSafe is a Flask web app that checks a prescription for safety problems before
 |---|---|
 | Install everything and run the app for the first time | [`medsafety_setup/INSTALLATION_GUIDE.md`](medsafety_setup/INSTALLATION_GUIDE.md) |
 | Know what the database setup scripts contain, or run their checks | [`medsafety_setup/README.md`](medsafety_setup/README.md) |
+| See how the raw public datasets were cleaned | [`medsafety_setup/data_pipeline/README.md`](medsafety_setup/data_pipeline/README.md) |
 | See every screen with screenshots, in the order you'd use them | [`app/medsafe_app/docs/walkthrough/index.html`](app/medsafe_app/docs/walkthrough/index.html) (open it in a browser) |
 | See the presentation slides | [`app/medsafe_app/docs/presentation/MedSafe_G61_Presentation.pptx`](app/medsafe_app/docs/presentation/MedSafe_G61_Presentation.pptx) |
 | See the ER diagram | [`app/medsafe_app/docs/er/medsafe_er.png`](app/medsafe_app/docs/er/medsafe_er.png); the source [`medsafe_er.dbml`](app/medsafe_app/docs/er/medsafe_er.dbml) opens in dbdiagram.io |
@@ -161,6 +162,7 @@ In `app/medsafe_app/sql/app_objects_postgres.sql` and the queries in `app/medsaf
 ```
 README.md                     this file
 medsafety_setup/              database setup scripts and INSTALLATION_GUIDE.md
+  data_pipeline/             data-cleaning code and original table schemas (no datasets)
 app/medsafe_app/              the Flask app; everything below is inside it
 
 run.py                        start the app

@@ -9,6 +9,8 @@ mongodb/      medsafety_setup_mongo.js       check_setup_mongo.js     medsafety_
 README.md     this file
 ```
 
+For the code that cleans the raw public datasets, see [data_pipeline/README.md](data_pipeline/README.md).
+
 Both SQL versions contain exactly the same data. I checked every row of all 15 tables against each other.
 
 > ⚠️ The script **deletes and rebuilds** these tables, including the older tables from earlier versions of our scripts. Anything you added by hand will be lost.
