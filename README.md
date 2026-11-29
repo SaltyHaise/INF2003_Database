@@ -12,6 +12,7 @@ MedSafe is a Flask web app that checks a prescription for safety problems before
 | See the presentation slides | [`app/medsafe_app/docs/presentation/MedSafe_G61_Presentation.pptx`](app/medsafe_app/docs/presentation/MedSafe_G61_Presentation.pptx) |
 | See the ER diagram | [`app/medsafe_app/docs/er/medsafe_er.png`](app/medsafe_app/docs/er/medsafe_er.png); the source [`medsafe_er.dbml`](app/medsafe_app/docs/er/medsafe_er.dbml) opens in dbdiagram.io |
 | Read the ACID test results and query timings | [`app/medsafe_app/docs/acid_test_results.md`](app/medsafe_app/docs/acid_test_results.md) |
+| Read the SQL vs MongoDB benchmark and drug-search index test behind report sections 3.1 and 3.3 | [`app/medsafe_app/docs/sql_vs_nosql_benchmark.md`](app/medsafe_app/docs/sql_vs_nosql_benchmark.md); re-run with [`app/medsafe_app/tools/bench_sql_vs_nosql.py`](app/medsafe_app/tools/bench_sql_vs_nosql.py) |
 | Understand what happens when a save writes to both databases, and where the guarantees stop | [`app/medsafe_app/docs/transaction_considerations.md`](app/medsafe_app/docs/transaction_considerations.md) |
 | Re-run those tests yourself | [`app/medsafe_app/tools/check_db.py`](app/medsafe_app/tools/check_db.py) (instructions at the top of the file) |
 | Read about extra indexes tested on a large copy of the data | [`app/medsafe_app/docs/indexes_findings.md`](app/medsafe_app/docs/indexes_findings.md); the SQL is in [`app/medsafe_app/indexes/alt_indexes/`](app/medsafe_app/indexes/alt_indexes/) |
@@ -182,6 +183,7 @@ medsafe/outbox.py             retry queue for MongoDB writes
 sql/app_objects_postgres.sql  views, trigger, indexes, login table
 templates/, static/           pages, CSS, small JavaScript
 tools/check_db.py             ACID tests and query timing for the report
+tools/bench_sql_vs_nosql.py    SQL vs MongoDB and drug-search index benchmarks
 indexes/                      extra index experiments (not used by the app)
 docs/                         test results, ER diagram, slides, walkthrough
 ```
